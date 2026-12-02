@@ -7,6 +7,7 @@ final class Prefs {
     private static final String NAME = "waweb_settings";
     private static final String KEY_ADBLOCK = "adblock";
     private static final String KEY_DESKTOP = "desktop";
+    private static final String KEY_DARK = "dark";
 
     private Prefs() {
     }
@@ -29,5 +30,13 @@ final class Prefs {
 
     static void setDesktop(Context c, boolean v) {
         p(c).edit().putBoolean(KEY_DESKTOP, v).apply();
+    }
+
+    static boolean isDark(Context c) {
+        return p(c).getBoolean(KEY_DARK, true);
+    }
+
+    static void setDark(Context c, boolean v) {
+        p(c).edit().putBoolean(KEY_DARK, v).apply();
     }
 }

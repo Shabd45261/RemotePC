@@ -35,7 +35,7 @@ import android.widget.PopupMenu;
 import android.widget.ProgressBar;
 import android.widget.Toast;
 
-/** Full-screen YouTube wrapper with background playback, popups and fullscreen video. */
+/** Full-screen YouTube wrapper: ad blocking, background playback, quality cap, fullscreen. */
 public class MainActivity extends Activity {
 
     private static final String HOME_URL = "https://www.youtube.com/";
@@ -52,7 +52,6 @@ public class MainActivity extends Activity {
           + "if(v){if(v.paused)window.__ytPlay();else v.pause();}};"
           + "})();";
 
-    // Prevents YouTube pausing itself when the app is hidden.
     private static final String VISIBILITY_JS =
             "(function(){"
           + "try{Object.defineProperty(document,'visibilityState',"
@@ -62,40 +61,73 @@ public class MainActivity extends Activity {
           + "try{document.dispatchEvent(new Event('visibilitychange'));}catch(e){}"
           + "})();";
 
-    private static final String UI_JS =
-            "(function(){var s=document.createElement('style');s.type='text/css';"
-          + "s.textContent='video,a,button,[role=button],input,textarea{"
-          + "-webkit-tap-highlight-color:transparent !important;} "
-          + "video{-webkit-user-select:none !important;} "
-          + "a:active,button:active,[role=button]:active,.ytp-button:active{opacity:.65 !important;}';"
-          + "(document.head||document.documentElement).appendChild(s);})();";
-
-    // Ad blocking: continuously removes in-feed ad elements, clicks Skip, and (in
-    // aggressive mode) seeks past an ad ONCE. The old repeated-seek loop caused buffering.
-    private static final String AD_JS_TEMPLATE =
+    private static final String DARK_JS =
             "(function(){"
-          + "var sel='ytd-ad-slot-renderer,ytd-in-feed-ad-layout-renderer,"
-          + "ytd-display-ad-renderer,ytd-ad-slot-betting-renderer,"
-          + "ytd-inline-survey-renderer,ytd-promoted-sparkles-web-renderer';"
+          + "try{var om=window.matchMedia;window.matchMedia=function(q){"
+          + "if(/prefers-color-scheme:\\s*dark/.test(q))return {matches:true,media:q,"
+          + "addListener:function(){},removeListener:function(){},"
+          + "addEventListener:function(){},removeEventListener:function(){}};"
+          + "return om.call(this,q);};}catch(e){}"
+          + "try{var st=document.createElement('style');st.type='text/css';"
+          + "st.textContent='html,body{background:#000!important;color:#eee!important;}';"
+          + "(document.head||document.documentElement).appendChild(st);}catch(e){}"
+          + "})();";
+
+    /**
+     * All in-page behaviour in one install script.
+     * __AGGRESSIVE__ -> true/false, __YT_QUALITY__ -> 'hd720' or ''.
+     */
+    private static final String BOOT_JS_TEMPLATE =
+            "(function(){"
+            // 1. Tap feedback + promotion hiding
           + "var st=document.createElement('style');st.type='text/css';"
-          + "st.textContent=sel+'{display:none !important;}';"
+          + "st.textContent='video,a,button,[role=button],input,textarea{-webkit-tap-highlight-color:transparent!important;} "
+          + "video{-webkit-user-select:none!important;} "
+          + "a:active,button:active,[role=button]:active,.ytp-button:active{opacity:.65!important;} "
+          + "ytd-app-promotion-renderer,ytm-app-promotion-renderer,.ytm-app-promotion{display:none!important;}';"
           + "(document.head||document.documentElement).appendChild(st);"
-          + "function kill(n){"
-          + "if(!n||n.nodeType!==1)return;"
+            // 2. Hide the Open in app buttons / bars
+          + "window.__ytHideApp=function(){"
+          + "var re=/open in app|open app|get the app|download the app|watch in the app|install the app|open in the youtube app/i;"
+          + "var a=document.querySelectorAll('a,button,div,span,yt-formatted-string,paper-button');"
+          + "for(var i=0;i<a.length;i++){var e=a[i];if(e.children.length>2)continue;"
+          + "var t=(e.textContent||'').trim();if(!t||t.length>120||!re.test(t))continue;"
+          + "var n=e,p=e.parentElement;if(p&&p.children.length<=2&&((p.textContent||'').trim().length)<=140)n=p;"
+          + "n.style.setProperty('display','none','important');}"
+          + "};__ytHideApp();"
+            // 3. Strip ads out of YouTube's player-response JSON before the player reads it
+          + "(function(){try{var of=window.fetch;if(!of)return;window.fetch=function(){var a=arguments;"
+          + "return of.apply(this,a).then(function(r){"
+          + "var u=(typeof a[0]==='string')?a[0]:(a[0]&&a[0].url)||'';"
+          + "if(u.indexOf('youtubei/v1/player')<0)return r;"
+          + "return r.clone().json().then(function(j){"
+          + "if(j){j.playerAds=[];j.adPlacements=[];if(j.adBreak)delete j.adBreak;}"
+          + "return new Response(JSON.stringify(j),{status:r.status,statusText:r.statusText,headers:r.headers});"
+          + "}).catch(function(){return r;});});};}catch(e){}})();"
+            // 4. Cap playback quality (works for normal videos and Shorts)
+          + "window.__ytCap=function(){var q=__YT_QUALITY__;if(!q)return;"
+          + "var es=document.querySelectorAll('ytd-player,shorts-player,ytd-shorts-player-renderer,#player');"
+          + "for(var i=0;i<es.length;i++){try{var p=es[i].getPlayer&&es[i].getPlayer();"
+          + "if(p){try{p.setPlaybackQualityRange(q,q);}catch(e){}"
+          + "try{p.setPlaybackQuality(q);}catch(e){}}}catch(e){}}};"
+          + "window.__ytCap();setInterval(window.__ytCap,1500);"
+            // 5. In-feed ad removal as nodes appear
+          + "var sel='ytd-ad-slot-renderer,ytd-in-feed-ad-layout-renderer,ytd-display-ad-renderer,"
+          + "ytd-ad-slot-betting-renderer,ytd-inline-survey-renderer,ytd-promoted-sparkles-web-renderer';"
+          + "var as=document.createElement('style');as.type='text/css';as.textContent=sel+'{display:none!important;}';"
+          + "(document.head||document.documentElement).appendChild(as);"
+          + "function kill(n){if(!n||n.nodeType!==1)return;"
           + "try{if(n.matches&&n.matches(sel)){n.remove();return;}}catch(e){}"
-          + "try{var l=n.querySelectorAll(sel);for(var i=0;i<l.length;i++)l[i].remove();}catch(e){}"
-          + "}"
-          + "try{var ob=new MutationObserver(function(ms){"
-          + "for(var i=0;i<ms.length;i++){var a=ms[i].addedNodes;"
-          + "for(var j=0;j<a.length;j++)kill(a[j]);}});"
-          + "ob.observe(document.documentElement||document.body,{childList:true,subtree:true});"
-          + "}catch(e){}"
+          + "try{var l=n.querySelectorAll(sel);for(var i=0;i<l.length;i++)l[i].remove();}catch(e){}}"
+          + "var busy=false;try{new MutationObserver(function(ms){if(busy)return;busy=true;"
+          + "setTimeout(function(){for(var i=0;i<ms.length;i++){var a=ms[i].addedNodes;"
+          + "for(var j=0;j<a.length;j++)kill(a[j]);}__ytHideApp();busy=false;},200);})"
+          + ".observe(document.documentElement||document.body,{childList:true,subtree:true});}catch(e){}"
+            // 6. Skip / one-time seek past a pre-roll ad (no repeated seek loop)
           + "var adOpen=false,seekDone=false,tries=0;"
-          + "window.__ytAdTimer=setInterval(function(){"
-          + "var v=document.querySelector('video');"
+          + "setInterval(function(){var v=document.querySelector('video');"
           + "var ad=document.querySelector('.ad-showing');"
-          + "if(ad&&v){"
-          + "if(!adOpen){adOpen=true;seekDone=false;tries=0;}"
+          + "if(ad&&v){if(!adOpen){adOpen=true;seekDone=false;tries=0;}"
           + "var b=document.querySelector('.ytp-ad-skip-button,.ytp-ad-skip-button-modern,"
           + ".ytp-ad-skip-button-text,.ytp-ad-skip-button-icon-only');"
           + "if(b){try{b.click();}catch(e){}}"
@@ -105,8 +137,7 @@ public class MainActivity extends Activity {
           + "try{v2.currentTime=(v2.duration&&isFinite(v2.duration))?"
           + "Math.max(0,v2.duration-0.25):Math.min(v2.currentTime+30,300);}catch(e){}"
           + "}},300);}"
-          + "}else{adOpen=false;seekDone=false;tries=0;}"
-          + "},400);"
+          + "}else{adOpen=false;seekDone=false;tries=0;}},400);"
           + "})();";
 
     private static final int REQ_FILE = 1001;
@@ -127,7 +158,8 @@ public class MainActivity extends Activity {
     private boolean adBlockEnabled = true;
     private boolean backgroundEnabled = true;
     private boolean aggressiveAds = true;
-    private boolean receiverRegistered = false;
+    private boolean qualityCap = true;
+    private boolean darkMode = true;
 
     private final BroadcastReceiver controlReceiver = new BroadcastReceiver() {
         @Override
@@ -153,6 +185,8 @@ public class MainActivity extends Activity {
         adBlockEnabled = Prefs.isAdBlock(this);
         backgroundEnabled = Prefs.isBackground(this);
         aggressiveAds = Prefs.isAggressive(this);
+        qualityCap = Prefs.isQualityCap(this);
+        darkMode = Prefs.isDark(this);
 
         registerControlReceiver();
         requestNotificationPermissionIfNeeded();
@@ -175,6 +209,8 @@ public class MainActivity extends Activity {
         }
     }
 
+    private boolean receiverRegistered = false;
+
     private void requestNotificationPermissionIfNeeded() {
         if (Build.VERSION.SDK_INT >= 33 &&
                 checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
@@ -182,7 +218,6 @@ public class MainActivity extends Activity {
         }
     }
 
-    /** Shared settings for the main WebView and OAuth popup WebViews. */
     private void applySettings(WebView w) {
         WebSettings s = w.getSettings();
         s.setJavaScriptEnabled(true);
@@ -190,7 +225,6 @@ public class MainActivity extends Activity {
         s.setDatabaseEnabled(true);
         s.setAllowFileAccess(true);
         s.setAllowContentAccess(true);
-        // Mobile site: use the real device-width viewport, not a scaled desktop layout.
         s.setUseWideViewPort(false);
         s.setLoadWithOverviewMode(false);
         s.setSupportZoom(false);
@@ -200,15 +234,18 @@ public class MainActivity extends Activity {
         s.setCacheMode(WebSettings.LOAD_DEFAULT);
         s.setTextZoom(100);
         s.setJavaScriptCanOpenWindowsAutomatically(true);
-        s.setSupportMultipleWindows(true); // required for Google sign-in popups
+        s.setSupportMultipleWindows(true);
         s.setNeedInitialFocus(false);
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
             s.setMixedContentMode(WebSettings.MIXED_CONTENT_ALWAYS_ALLOW);
         }
         s.setUserAgentString(MOBILE_UA);
+        if (Build.VERSION.SDK_INT >= 29) {
+            try {
+                s.setForceDark(darkMode ? WebSettings.FORCE_DARK_ON : WebSettings.FORCE_DARK_OFF);
+            } catch (Exception ignored) { }
+        }
         w.setBackgroundColor(Color.BLACK);
-        // Do NOT force LAYER_TYPE_HARDWARE: it composites video into a GPU layer and
-        // causes blue flashes / flicker at high resolutions on older WebViews.
         w.setVerticalScrollBarEnabled(false);
         w.setHorizontalScrollBarEnabled(false);
     }
@@ -231,8 +268,8 @@ public class MainActivity extends Activity {
                 progress.setVisibility(View.GONE);
                 runJs(PLAYER_JS);
                 runJs(VISIBILITY_JS);
-                runJs(UI_JS);
-                if (adBlockEnabled) runJs(adJs());
+                if (darkMode) runJs(DARK_JS);
+                runJs(bootJs());
                 hideSplash();
             }
 
@@ -281,7 +318,6 @@ public class MainActivity extends Activity {
                 });
             }
 
-            // Google sign-in opens accounts.google.com in a popup window.
             @Override
             public boolean onCreateWindow(final WebView view, boolean isDialog,
                                           boolean isUserGesture, Message resultMsg) {
@@ -334,7 +370,6 @@ public class MainActivity extends Activity {
                 return true;
             }
 
-            // HTML5 fullscreen video.
             @Override
             public void onShowCustomView(View view, CustomViewCallback callback) {
                 if (customView != null) {
@@ -402,8 +437,10 @@ public class MainActivity extends Activity {
         }
     }
 
-    private String adJs() {
-        return AD_JS_TEMPLATE.replace("__AGGRESSIVE__", aggressiveAds ? "true" : "false");
+    private String bootJs() {
+        return BOOT_JS_TEMPLATE
+                .replace("__AGGRESSIVE__", aggressiveAds ? "true" : "false")
+                .replace("__YT_QUALITY__", qualityCap ? "'hd720'" : "''");
     }
 
     private void runJs(String script) {
@@ -441,6 +478,8 @@ public class MainActivity extends Activity {
         pm.getMenu().add("Background playback: " + (backgroundEnabled ? "ON" : "OFF"));
         pm.getMenu().add("Ad blocker: " + (adBlockEnabled ? "ON" : "OFF"));
         pm.getMenu().add("Aggressive ad skip: " + (aggressiveAds ? "ON" : "OFF"));
+        pm.getMenu().add("Quality cap 720p: " + (qualityCap ? "ON" : "OFF"));
+        pm.getMenu().add("Dark mode: " + (darkMode ? "ON" : "OFF"));
         pm.getMenu().add("Reload");
         pm.getMenu().add("Clear cache & cookies");
         pm.getMenu().add("About");
@@ -462,6 +501,22 @@ public class MainActivity extends Activity {
                 Prefs.setAggressive(this, aggressiveAds);
                 Toast.makeText(this, "Aggressive ad skip " + (aggressiveAds ? "on" : "off")
                         + " — reload to apply", Toast.LENGTH_SHORT).show();
+            } else if (title.startsWith("Quality cap")) {
+                qualityCap = !qualityCap;
+                Prefs.setQualityCap(this, qualityCap);
+                Toast.makeText(this, "Quality cap " + (qualityCap ? "on (720p)" : "off")
+                        + " — reload to apply", Toast.LENGTH_SHORT).show();
+            } else if (title.startsWith("Dark mode")) {
+                darkMode = !darkMode;
+                Prefs.setDark(this, darkMode);
+                if (Build.VERSION.SDK_INT >= 29) {
+                    try {
+                        web.getSettings().setForceDark(darkMode
+                                ? WebSettings.FORCE_DARK_ON : WebSettings.FORCE_DARK_OFF);
+                    } catch (Exception ignored) { }
+                }
+                Toast.makeText(this, "Dark mode " + (darkMode ? "on" : "off"), Toast.LENGTH_SHORT).show();
+                web.reload();
             } else if (title.equals("Reload")) {
                 web.reload();
             } else if (title.equals("Clear cache & cookies")) {
@@ -469,7 +524,7 @@ public class MainActivity extends Activity {
                 CookieManager.getInstance().removeAllCookies(null);
                 web.reload();
             } else if (title.equals("About")) {
-                Toast.makeText(this, "YouTube Web wrapper 1.2\nAd blocking + flicker fix",
+                Toast.makeText(this, "YouTube Web wrapper 1.4\nDark mode, ads blocked, quality capped",
                         Toast.LENGTH_LONG).show();
             }
             return true;

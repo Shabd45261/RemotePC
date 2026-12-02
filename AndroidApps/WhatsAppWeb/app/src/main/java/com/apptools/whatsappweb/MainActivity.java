@@ -44,6 +44,18 @@ public class MainActivity extends Activity {
             "Mozilla/5.0 (Linux; Android 10; Pixel 4) AppleWebKit/537.36 " +
             "(KHTML, like Gecko) Chrome/122.0.0.0 Mobile Safari/537.36";
 
+    private static final String DARK_JS =
+            "(function(){"
+          + "try{var om=window.matchMedia;window.matchMedia=function(q){"
+          + "if(/prefers-color-scheme:\\s*dark/.test(q))return {matches:true,media:q,"
+          + "addListener:function(){},removeListener:function(){},"
+          + "addEventListener:function(){},removeEventListener:function(){}};"
+          + "return om.call(this,q);};}catch(e){}"
+          + "try{var st=document.createElement('style');st.type='text/css';"
+          + "st.textContent='html,body{background:#000!important;color:#eee!important;}';"
+          + "(document.head||document.documentElement).appendChild(st);}catch(e){}"
+          + "})();";
+
     private static final int REQ_FILE = 1001;
     private static final int REQ_PERMS = 1002;
 
@@ -57,6 +69,7 @@ public class MainActivity extends Activity {
     private long lastBack = 0;
     private boolean adBlockEnabled = true;
     private boolean desktopMode = true;
+    private boolean darkMode = true;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -70,6 +83,7 @@ public class MainActivity extends Activity {
 
         adBlockEnabled = Prefs.isAdBlock(this);
         desktopMode = Prefs.isDesktop(this);
+        darkMode = Prefs.isDark(this);
 
         setupWebView();
         web.loadUrl(HOME_URL);
@@ -91,8 +105,9 @@ public class MainActivity extends Activity {
         s.setDatabaseEnabled(true);
         s.setAllowFileAccess(true);
         s.setAllowContentAccess(true);
-        s.setLoadWithOverviewMode(true);
-        s.setUseWideViewPort(true);
+        // Device-width viewport so WhatsApp's own narrow-screen responsive layout kicks in.
+        s.setLoadWithOverviewMode(false);
+        s.setUseWideViewPort(false);
         s.setSupportZoom(false);
         s.setBuiltInZoomControls(false);
         s.setDisplayZoomControls(false);
@@ -105,6 +120,11 @@ public class MainActivity extends Activity {
             s.setMixedContentMode(WebSettings.MIXED_CONTENT_ALWAYS_ALLOW);
         }
         s.setUserAgentString(desktopMode ? DESKTOP_UA : MOBILE_UA);
+        if (Build.VERSION.SDK_INT >= 29) {
+            try {
+                s.setForceDark(darkMode ? WebSettings.FORCE_DARK_ON : WebSettings.FORCE_DARK_OFF);
+            } catch (Exception ignored) { }
+        }
 
         web.setBackgroundColor(Color.WHITE);
         // Avoid forcing a hardware layer: it can make video surfaces flicker.
@@ -125,6 +145,9 @@ public class MainActivity extends Activity {
             @Override
             public void onPageFinished(WebView v, String url) {
                 progress.setVisibility(View.GONE);
+                if (darkMode) {
+                    try { web.evaluateJavascript(DARK_JS, null); } catch (Exception ignored) { }
+                }
                 injectUiTweaks();
                 hideSplash();
             }
@@ -190,17 +213,34 @@ public class MainActivity extends Activity {
         });
     }
 
-    /** Removes the blue WebView tap highlight and gives a smooth active-state fade instead. */
+    /** Native feel + Android-friendly layout + hide the "Download for Windows" promo. */
     private void injectUiTweaks() {
         String js =
                 "(function(){"
-              + "var s=document.createElement('style');s.type='text/css';"
-              + "s.textContent='"
-              + "a,button,[role=button],[contenteditable=true],video{"
-              + "-webkit-tap-highlight-color: transparent !important;}"
-              + "a:active,button:active,[role=button]:active,[contenteditable=true]:active{opacity:.65 !important;}"
+              + "var st=document.createElement('style');st.type='text/css';"
+              + "st.textContent='"
+              + "a,button,[role=button],[contenteditable=true],video{-webkit-tap-highlight-color:transparent!important;}"
+              + "a:active,button:active,[role=button]:active{opacity:.65!important;}"
+              + "html,body,#app,.app-wrapper,.app,.two{width:100%!important;min-width:0!important;max-width:100%!important;overflow-x:hidden!important;}"
+              + ".chatlist,.pane,.pane-chat,.conversation-panel-wrapper,[data-testid=chat-list],[data-testid=conversation-panel-wrapper]{min-width:0!important;max-width:100%!important;}"
               + "';"
-              + "(document.head||document.documentElement).appendChild(s);"
+              + "(document.head||document.documentElement).appendChild(st);"
+              + "var m=document.querySelector('meta[name=viewport]');"
+              + "if(m){m.setAttribute('content','width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no');}"
+              + "window.__waHidePromo=function(){"
+              + "var re=/download for (windows|mac|macos)|get whatsapp for windows|download whatsapp for/i;"
+              + "var a=document.querySelectorAll('a,button,div,span,header,[aria-label],[title]');"
+              + "for(var i=0;i<a.length;i++){var e=a[i];"
+              + "var t=((e.textContent||'')+' '+(e.getAttribute('aria-label')||'')+' '+(e.getAttribute('title')||'')).trim();"
+              + "if(!t||t.length>160||!re.test(t))continue;"
+              + "var node=e,p=e.parentElement;"
+              + "if(p&&p.children.length<=2&&((p.textContent||'').trim().length)<=170)node=p;"
+              + "node.style.setProperty('display','none','important');}"
+              + "};"
+              + "__waHidePromo();"
+              + "try{var busy=false;new MutationObserver(function(){"
+              + "if(busy)return;busy=true;setTimeout(function(){__waHidePromo();busy=false;},200);"
+              + "}).observe(document.documentElement||document.body,{childList:true,subtree:true});}catch(e){}"
               + "})();";
         try { web.evaluateJavascript(js, null); } catch (Exception ignored) { }
     }
@@ -235,6 +275,7 @@ public class MainActivity extends Activity {
         PopupMenu pm = new PopupMenu(this, anchor);
         pm.getMenu().add("Ad blocker: " + (adBlockEnabled ? "ON" : "OFF"));
         pm.getMenu().add("Desktop site: " + (desktopMode ? "ON" : "OFF"));
+        pm.getMenu().add("Dark mode: " + (darkMode ? "ON" : "OFF"));
         pm.getMenu().add("Reload");
         pm.getMenu().add("Clear cache & cookies");
         pm.getMenu().add("About");
@@ -249,6 +290,17 @@ public class MainActivity extends Activity {
                 desktopMode = !desktopMode;
                 Prefs.setDesktop(this, desktopMode);
                 web.getSettings().setUserAgentString(desktopMode ? DESKTOP_UA : MOBILE_UA);
+                web.reload();
+            } else if (title.startsWith("Dark mode")) {
+                darkMode = !darkMode;
+                Prefs.setDark(this, darkMode);
+                if (Build.VERSION.SDK_INT >= 29) {
+                    try {
+                        web.getSettings().setForceDark(darkMode
+                                ? WebSettings.FORCE_DARK_ON : WebSettings.FORCE_DARK_OFF);
+                    } catch (Exception ignored) { }
+                }
+                Toast.makeText(this, "Dark mode " + (darkMode ? "on" : "off"), Toast.LENGTH_SHORT).show();
                 web.reload();
             } else if (title.equals("Reload")) {
                 web.reload();

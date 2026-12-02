@@ -4,8 +4,8 @@ Two standalone Android Studio projects:
 
 | Project | Package | APK |
 |---|---|---|
-| `WhatsAppWeb` | `com.apptools.whatsappweb` | `apks/WhatsAppWeb-v1.1.apk` |
-| `YouTubeWeb` | `com.apptools.youtubeweb` | `apks/YouTubeWeb-v1.2.apk` |
+| `WhatsAppWeb` | `com.apptools.whatsappweb` | `apks/WhatsAppWeb-v1.3.apk` |
+| `YouTubeWeb` | `com.apptools.youtubeweb` | `apks/YouTubeWeb-v1.4.apk` |
 
 Both are **minSdk 21 (Android 5.0 Lollipop)**, compileSdk 36, targetSdk 34, Java 17, no third-party dependencies.
 
@@ -14,8 +14,8 @@ Both are **minSdk 21 (Android 5.0 Lollipop)**, compileSdk 36, targetSdk 34, Java
 With a device connected and USB debugging on:
 
 ```
-adb install -r apks\WhatsAppWeb-v1.1.apk
-adb install -r apks\YouTubeWeb-v1.2.apk
+adb install -r apks\WhatsAppWeb-v1.3.apk
+adb install -r apks\YouTubeWeb-v1.4.apk
 ```
 
 Or just copy the APKs to the phone and tap them (enable "Install unknown apps" for your file manager).
@@ -34,7 +34,8 @@ gradlew assembleDebug
 - Full-screen WebView — no browser address bar or browser chrome.
 - Branded splash screen + thin top progress bar instead of a white flash.
 - **Blue tap highlight removed**: injected CSS sets `-webkit-tap-highlight-color: transparent`, so the site's own ripple/active animations show through. A smooth opacity fade is applied on `:active` as a fallback.
-- Hardware-accelerated WebView, double-tap-to-exit, back button navigates the WebView history first.
+- **Dark mode (both, default ON, toggle in ⋮ menu)**: native `WebSettings.FORCE_DARK_ON` on Android 10+ plus an injected dark CSS/`prefers-color-scheme` override for older WebViews. Reload applies a toggle.
+- Double-tap-to-exit, back button navigates the WebView history first.
 - Floating ⋮ button (and hardware Menu key) opens settings.
 
 ## WhatsApp Web
@@ -63,6 +64,14 @@ gradlew assembleDebug
 
 - **Ad blocker (YouTube v1.2)**: replaced the one-time CSS+interval approach with a `MutationObserver` that removes in-feed ad elements as they appear, a broader ad selector list, and a Skip-button clicker. Added an **Aggressive ad skip** toggle (default on): it seeks past an ad **once**, not repeatedly — the old repeated seek was what caused buffering. Turn it off if the player ever stalls.
 - **Flicker fix (both apps)**: removed `setLayerType(LAYER_TYPE_HARDWARE)` from the WebViews. Forcing video into a GPU layer caused blue/green flashes at higher resolutions on older WebViews. The tap-highlight CSS is now scoped to actual clickable elements and `video` instead of every element on the page.
+
+## v1.4 / v1.3 fixes
+
+- **Dark mode** added to both apps (toggle in ⋮ menu).
+- **YouTube Open-in-app button** hidden by text matching (with a `MutationObserver` so dynamically injected bars are caught too).
+- **WhatsApp layout**: stopped forcing a 980 px desktop-width viewport. `useWideViewPort`/`loadWithOverviewMode` are now off, so WhatsApp's own narrow-screen breakpoints (≤1024/750/500 px in its stylesheet) produce an Android-friendly layout. The "Download for Windows/macOS" promo is hidden by text/aria-label matching.
+- **Ad blocker (stronger)**: wraps `window.fetch` and strips `playerAds` / `adPlacements` / `adBreak` out of YouTube's `youtubei/v1/player` response before the player reads it, in addition to host blocking, in-feed ad removal and Skip clicking.
+- **Quality cap (default ON, 720p)**: calls YouTube's player API (`setPlaybackQualityRange` / `setPlaybackQuality`) on both regular players and `shorts-player`, so high-resolution blue glitches are avoided on weak GPUs. Toggle off in the ⋮ menu. The quality menu in YouTube may still show your manual selection, but playback is capped at 720p.
 
 ## Notes / limitations
 
