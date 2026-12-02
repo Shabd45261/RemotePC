@@ -37,4 +37,12 @@
         android:contentDescription="More options"
         android:src="@drawable/ic_more"
         android:alpha="0.55" />
+
+    <!-- HTML5 fullscreen video view is injected here. Must be last (on top). -->
+    <FrameLayout
+        android:id="@+id/fullscreen_container"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="#000000"
+        android:visibility="gone" />
 </FrameLayout>

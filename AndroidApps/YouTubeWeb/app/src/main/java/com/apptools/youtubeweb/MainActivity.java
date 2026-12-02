@@ -2,18 +2,23 @@ package com.apptools.youtubeweb;
 
 import android.Manifest;
 import android.app.Activity;
+import android.app.AlertDialog;
 import android.content.BroadcastReceiver;
 import android.content.Context;
+import android.content.DialogInterface;
 import android.content.Intent;
 import android.content.IntentFilter;
+import android.content.pm.ActivityInfo;
 import android.content.pm.PackageManager;
 import android.graphics.Bitmap;
 import android.graphics.Color;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.Message;
 import android.view.KeyEvent;
 import android.view.View;
+import android.view.ViewGroup;
 import android.view.animation.AlphaAnimation;
 import android.view.animation.Animation;
 import android.webkit.CookieManager;
@@ -25,11 +30,12 @@ import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import android.widget.FrameLayout;
 import android.widget.PopupMenu;
 import android.widget.ProgressBar;
 import android.widget.Toast;
 
-/** Full-screen YouTube wrapper with background playback and ad blocking. */
+/** Full-screen YouTube wrapper with background playback, popups and fullscreen video. */
 public class MainActivity extends Activity {
 
     private static final String HOME_URL = "https://www.youtube.com/";
@@ -37,7 +43,6 @@ public class MainActivity extends Activity {
             "Mozilla/5.0 (Linux; Android 10; Pixel 4) AppleWebKit/537.36 " +
             "(KHTML, like Gecko) Chrome/122.0.0.0 Mobile Safari/537.36";
 
-    // Installs tiny helper functions used by the notification controls.
     private static final String PLAYER_JS =
             "(function(){"
           + "window.__ytPlay=function(){var v=document.querySelector('video');"
@@ -47,7 +52,7 @@ public class MainActivity extends Activity {
           + "if(v){if(v.paused)window.__ytPlay();else v.pause();}};"
           + "})();";
 
-    // Keeps YouTube from pausing itself when the app goes to the background.
+    // Prevents YouTube pausing itself when the app is hidden.
     private static final String VISIBILITY_JS =
             "(function(){"
           + "try{Object.defineProperty(document,'visibilityState',"
@@ -57,27 +62,25 @@ public class MainActivity extends Activity {
           + "try{document.dispatchEvent(new Event('visibilitychange'));}catch(e){}"
           + "})();";
 
-    // Removes the blue tap highlight and hides / skips YouTube ads.
-    private static final String UI_AND_AD_JS =
+    private static final String UI_JS =
+            "(function(){var s=document.createElement('style');s.type='text/css';"
+          + "s.textContent='*{ -webkit-tap-highlight-color: rgba(0,0,0,0) !important; }"
+          + "a:active,button:active,[role=button]:active,.ytp-button:active{opacity:.65 !important;}';"
+          + "(document.head||document.documentElement).appendChild(s);})();";
+
+    // Safe ad blocking: hide in-feed ads and click Skip when it genuinely appears.
+    // It deliberately does NOT seek the player or hide its ad overlay — those break playback.
+    private static final String AD_JS =
             "(function(){"
           + "var s=document.createElement('style');s.type='text/css';"
-          + "s.textContent='"
-          + "*{ -webkit-tap-highlight-color: rgba(0,0,0,0) !important; }"
-          + "a:active,button:active,[role=button]:active,.ytp-button:active{opacity:.65 !important;}"
-          + ".ytp-ad-overlay-container,.ytp-ad-text,.ytp-ad-player-overlay,.ytp-ad-image-overlay,"
-          + "ytd-ad-slot-renderer,ytd-in-feed-ad-layout-renderer,ytd-display-ad-renderer,"
-          + "#ad-container,.ad-container{display:none !important;}';"
+          + "s.textContent='ytd-ad-slot-renderer,ytd-in-feed-ad-layout-renderer,"
+          + "ytd-display-ad-renderer,ytd-ad-slot-betting-renderer{display:none !important;}';"
           + "(document.head||document.documentElement).appendChild(s);"
           + "window.__ytAdTimer=setInterval(function(){"
-          + "var v=document.querySelector('video');"
-          + "var ad=document.querySelector('.ad-showing');"
-          + "if(ad&&v){"
-          + "try{if(v.duration&&isFinite(v.duration))v.currentTime=v.duration;}catch(e){}"
-          + "var b=document.querySelector('.ytp-ad-skip-button,.ytp-ad-skip-button-modern,"
+          + "try{var b=document.querySelector('.ytp-ad-skip-button,.ytp-ad-skip-button-modern,"
           + ".ytp-ad-skip-button-text,.ytp-ad-skip-button-icon-only');"
-          + "if(b)b.click();"
-          + "}"
-          + "},400);"
+          + "if(b)b.click();}catch(e){}"
+          + "},1000);"
           + "})();";
 
     private static final int REQ_FILE = 1001;
@@ -86,6 +89,12 @@ public class MainActivity extends Activity {
     private WebView web;
     private ProgressBar progress;
     private View splash;
+    private FrameLayout fullscreenContainer;
+    private View customView;
+    private WebChromeClient.CustomViewCallback customViewCallback;
+    private int previousOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED;
+    private AlertDialog popupDialog;
+
     private ValueCallback<Uri[]> filePathCallback;
     private boolean splashGone = false;
     private long lastBack = 0;
@@ -111,6 +120,7 @@ public class MainActivity extends Activity {
         web = findViewById(R.id.webview);
         progress = findViewById(R.id.progress);
         splash = findViewById(R.id.splash);
+        fullscreenContainer = findViewById(R.id.fullscreen_container);
         progress.setMax(100);
 
         adBlockEnabled = Prefs.isAdBlock(this);
@@ -144,15 +154,17 @@ public class MainActivity extends Activity {
         }
     }
 
-    private void setupWebView() {
-        WebSettings s = web.getSettings();
+    /** Shared settings for the main WebView and OAuth popup WebViews. */
+    private void applySettings(WebView w) {
+        WebSettings s = w.getSettings();
         s.setJavaScriptEnabled(true);
         s.setDomStorageEnabled(true);
         s.setDatabaseEnabled(true);
         s.setAllowFileAccess(true);
         s.setAllowContentAccess(true);
-        s.setLoadWithOverviewMode(true);
-        s.setUseWideViewPort(true);
+        // Mobile site: use the real device-width viewport, not a scaled desktop layout.
+        s.setUseWideViewPort(false);
+        s.setLoadWithOverviewMode(false);
         s.setSupportZoom(false);
         s.setBuiltInZoomControls(false);
         s.setDisplayZoomControls(false);
@@ -160,17 +172,20 @@ public class MainActivity extends Activity {
         s.setCacheMode(WebSettings.LOAD_DEFAULT);
         s.setTextZoom(100);
         s.setJavaScriptCanOpenWindowsAutomatically(true);
+        s.setSupportMultipleWindows(true); // required for Google sign-in popups
         s.setNeedInitialFocus(false);
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
             s.setMixedContentMode(WebSettings.MIXED_CONTENT_ALWAYS_ALLOW);
         }
         s.setUserAgentString(MOBILE_UA);
+        w.setBackgroundColor(Color.BLACK);
+        w.setLayerType(View.LAYER_TYPE_HARDWARE, null);
+        w.setVerticalScrollBarEnabled(false);
+        w.setHorizontalScrollBarEnabled(false);
+    }
 
-        web.setBackgroundColor(Color.WHITE);
-        web.setLayerType(View.LAYER_TYPE_HARDWARE, null);
-        web.setVerticalScrollBarEnabled(false);
-        web.setHorizontalScrollBarEnabled(false);
-
+    private void setupWebView() {
+        applySettings(web);
         CookieManager.getInstance().setAcceptCookie(true);
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
             CookieManager.getInstance().setAcceptThirdPartyCookies(web, true);
@@ -187,8 +202,8 @@ public class MainActivity extends Activity {
                 progress.setVisibility(View.GONE);
                 runJs(PLAYER_JS);
                 runJs(VISIBILITY_JS);
-                if (adBlockEnabled) runJs(UI_AND_AD_JS);
-                else runJs(UI_ONLY_JS);
+                runJs(UI_JS);
+                if (adBlockEnabled) runJs(AD_JS);
                 hideSplash();
             }
 
@@ -237,6 +252,95 @@ public class MainActivity extends Activity {
                 });
             }
 
+            // Google sign-in opens accounts.google.com in a popup window.
+            @Override
+            public boolean onCreateWindow(final WebView view, boolean isDialog,
+                                          boolean isUserGesture, Message resultMsg) {
+                final WebView popup = new WebView(MainActivity.this);
+                applySettings(popup);
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+                    CookieManager.getInstance().setAcceptThirdPartyCookies(popup, true);
+                }
+
+                final AlertDialog dialog = new AlertDialog.Builder(MainActivity.this).create();
+                dialog.setView(popup);
+                dialog.setOnDismissListener(new DialogInterface.OnDismissListener() {
+                    @Override public void onDismiss(DialogInterface d) {
+                        popup.setWebViewClient(null);
+                        popup.setWebChromeClient(null);
+                        popup.destroy();
+                        popupDialog = null;
+                    }
+                });
+                popupDialog = dialog;
+
+                popup.setWebViewClient(new WebViewClient() {
+                    @Override
+                    public boolean shouldOverrideUrlLoading(WebView v, String url) {
+                        return handleUrl(url);
+                    }
+
+                    @Override
+                    public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) {
+                        return handleUrl(r.getUrl().toString());
+                    }
+
+                    @Override
+                    public void onPageFinished(WebView v, String url) {
+                        String title = v.getTitle();
+                        dialog.setTitle(title != null && title.length() > 80
+                                ? title.substring(0, 80) : title);
+                    }
+                });
+                popup.setWebChromeClient(new WebChromeClient() {
+                    @Override public void onCloseWindow(WebView w) {
+                        if (dialog.isShowing()) dialog.dismiss();
+                    }
+                });
+
+                dialog.show();
+                WebView.WebViewTransport transport = (WebView.WebViewTransport) resultMsg.obj;
+                transport.setWebView(popup);
+                resultMsg.sendToTarget();
+                return true;
+            }
+
+            // HTML5 fullscreen video.
+            @Override
+            public void onShowCustomView(View view, CustomViewCallback callback) {
+                if (customView != null) {
+                    callback.onCustomViewHidden();
+                    return;
+                }
+                customView = view;
+                customViewCallback = callback;
+                previousOrientation = getRequestedOrientation();
+                fullscreenContainer.addView(view, new FrameLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+                fullscreenContainer.setVisibility(View.VISIBLE);
+                web.setVisibility(View.GONE);
+                findViewById(R.id.more).setVisibility(View.GONE);
+                progress.setVisibility(View.GONE);
+                applyImmersiveMode(true);
+                setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE);
+            }
+
+            @Override
+            public void onHideCustomView() {
+                if (customView == null) return;
+                fullscreenContainer.removeView(customView);
+                fullscreenContainer.setVisibility(View.GONE);
+                customView = null;
+                web.setVisibility(View.VISIBLE);
+                findViewById(R.id.more).setVisibility(View.VISIBLE);
+                applyImmersiveMode(false);
+                setRequestedOrientation(previousOrientation);
+                if (customViewCallback != null) {
+                    try { customViewCallback.onCustomViewHidden(); } catch (Exception ignored) { }
+                }
+                customViewCallback = null;
+            }
+
             @Override
             public boolean onShowFileChooser(WebView v, ValueCallback<Uri[]> cb, FileChooserParams params) {
                 filePathCallback = cb;
@@ -254,11 +358,20 @@ public class MainActivity extends Activity {
         });
     }
 
-    private static final String UI_ONLY_JS =
-            "(function(){var s=document.createElement('style');s.type='text/css';"
-          + "s.textContent='*{ -webkit-tap-highlight-color: rgba(0,0,0,0) !important; }"
-          + "a:active,button:active,[role=button]:active,.ytp-button:active{opacity:.65 !important;}';"
-          + "(document.head||document.documentElement).appendChild(s);})();";
+    private void applyImmersiveMode(boolean on) {
+        View decor = getWindow().getDecorView();
+        if (on) {
+            decor.setSystemUiVisibility(
+                    View.SYSTEM_UI_FLAG_LAYOUT_STABLE
+                  | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
+                  | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
+                  | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
+                  | View.SYSTEM_UI_FLAG_FULLSCREEN
+                  | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY);
+        } else {
+            decor.setSystemUiVisibility(View.SYSTEM_UI_FLAG_VISIBLE);
+        }
+    }
 
     private void runJs(String script) {
         try { web.evaluateJavascript(script, null); } catch (Exception ignored) { }
@@ -267,7 +380,6 @@ public class MainActivity extends Activity {
     private boolean handleUrl(String url) {
         if (url == null) return false;
         if (url.startsWith("http://") || url.startsWith("https://")) return false;
-        // Let the OS handle external schemes (mailto:, tel:, intent:, youtube: ...).
         try {
             Intent i = new Intent(Intent.ACTION_VIEW, Uri.parse(url));
             startActivity(Intent.createChooser(i, "Open with"));
@@ -318,7 +430,7 @@ public class MainActivity extends Activity {
                 CookieManager.getInstance().removeAllCookies(null);
                 web.reload();
             } else if (title.equals("About")) {
-                Toast.makeText(this, "YouTube Web wrapper 1.0\nBackground playback + ad blocker",
+                Toast.makeText(this, "YouTube Web wrapper 1.1\nSign-in, fullscreen, background playback",
                         Toast.LENGTH_LONG).show();
             }
             return true;
@@ -330,7 +442,6 @@ public class MainActivity extends Activity {
     protected void onPause() {
         super.onPause();
         if (backgroundEnabled) {
-            // Ask the page whether a video is actually playing before starting the service.
             try {
                 web.evaluateJavascript(
                         "(function(){var v=document.querySelector('video');"
@@ -364,6 +475,14 @@ public class MainActivity extends Activity {
 
     @Override
     public void onBackPressed() {
+        if (customView != null) {
+            web.getWebChromeClient().onHideCustomView();
+            return;
+        }
+        if (popupDialog != null && popupDialog.isShowing()) {
+            popupDialog.dismiss();
+            return;
+        }
         if (web.canGoBack()) {
             web.goBack();
             return;
@@ -392,6 +511,7 @@ public class MainActivity extends Activity {
             unregisterReceiver(controlReceiver);
             receiverRegistered = false;
         }
+        if (popupDialog != null && popupDialog.isShowing()) popupDialog.dismiss();
         stopService(new Intent(this, PlaybackService.class));
         web.setWebViewClient(null);
         web.setWebChromeClient(null);

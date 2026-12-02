@@ -5,7 +5,7 @@ Two standalone Android Studio projects:
 | Project | Package | APK |
 |---|---|---|
 | `WhatsAppWeb` | `com.apptools.whatsappweb` | `apks/WhatsAppWeb-v1.0.apk` |
-| `YouTubeWeb` | `com.apptools.youtubeweb` | `apks/YouTubeWeb-v1.0.apk` |
+| `YouTubeWeb` | `com.apptools.youtubeweb` | `apks/YouTubeWeb-v1.1.apk` |
 
 Both are **minSdk 21 (Android 5.0 Lollipop)**, compileSdk 36, targetSdk 34, Java 17, no third-party dependencies.
 
@@ -15,7 +15,7 @@ With a device connected and USB debugging on:
 
 ```
 adb install -r apks\WhatsAppWeb-v1.0.apk
-adb install -r apks\YouTubeWeb-v1.0.apk
+adb install -r apks\YouTubeWeb-v1.1.apk
 ```
 
 Or just copy the APKs to the phone and tap them (enable "Install unknown apps" for your file manager).
@@ -52,6 +52,12 @@ gradlew assembleDebug
   1. Network-level blocking of known ad/tracking hosts (`doubleclick.net`, `googleadservices.com`, `googlesyndication.com`, …). `googlevideo.com` is deliberately **not** blocked so real video keeps working.
   2. In-page JS/CSS that hides ad slots/overlays and clicks "Skip ad" when present.
   Both are toggleable in the ⋮ menu.
+
+## YouTube v1.1 fixes
+
+- **Sign-in**: enabled multiple windows and implemented `onCreateWindow`, so Google's OAuth popup (accounts.google.com) opens in a dialog and completes. Third-party cookies are enabled for the popup too.
+- **Fullscreen**: implemented `onShowCustomView` / `onHideCustomView` with a real fullscreen container, immersive flags, and landscape rotation. Back exits fullscreen first.
+- **Buffering**: removed the aggressive ad-skip JS that force-seeked the player every 400 ms and hid its ad overlay (this caused a seek/rebuffer loop). Ad blocking is now safe: host-level blocking plus in-feed ad CSS and clicking "Skip ad" only when it actually appears. Also switched to a device-width viewport instead of a scaled desktop layout.
 
 ## Notes / limitations
 
