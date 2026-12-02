@@ -64,23 +64,49 @@ public class MainActivity extends Activity {
 
     private static final String UI_JS =
             "(function(){var s=document.createElement('style');s.type='text/css';"
-          + "s.textContent='*{ -webkit-tap-highlight-color: rgba(0,0,0,0) !important; }"
+          + "s.textContent='video,a,button,[role=button],input,textarea{"
+          + "-webkit-tap-highlight-color:transparent !important;} "
+          + "video{-webkit-user-select:none !important;} "
           + "a:active,button:active,[role=button]:active,.ytp-button:active{opacity:.65 !important;}';"
           + "(document.head||document.documentElement).appendChild(s);})();";
 
-    // Safe ad blocking: hide in-feed ads and click Skip when it genuinely appears.
-    // It deliberately does NOT seek the player or hide its ad overlay — those break playback.
-    private static final String AD_JS =
+    // Ad blocking: continuously removes in-feed ad elements, clicks Skip, and (in
+    // aggressive mode) seeks past an ad ONCE. The old repeated-seek loop caused buffering.
+    private static final String AD_JS_TEMPLATE =
             "(function(){"
-          + "var s=document.createElement('style');s.type='text/css';"
-          + "s.textContent='ytd-ad-slot-renderer,ytd-in-feed-ad-layout-renderer,"
-          + "ytd-display-ad-renderer,ytd-ad-slot-betting-renderer{display:none !important;}';"
-          + "(document.head||document.documentElement).appendChild(s);"
+          + "var sel='ytd-ad-slot-renderer,ytd-in-feed-ad-layout-renderer,"
+          + "ytd-display-ad-renderer,ytd-ad-slot-betting-renderer,"
+          + "ytd-inline-survey-renderer,ytd-promoted-sparkles-web-renderer';"
+          + "var st=document.createElement('style');st.type='text/css';"
+          + "st.textContent=sel+'{display:none !important;}';"
+          + "(document.head||document.documentElement).appendChild(st);"
+          + "function kill(n){"
+          + "if(!n||n.nodeType!==1)return;"
+          + "try{if(n.matches&&n.matches(sel)){n.remove();return;}}catch(e){}"
+          + "try{var l=n.querySelectorAll(sel);for(var i=0;i<l.length;i++)l[i].remove();}catch(e){}"
+          + "}"
+          + "try{var ob=new MutationObserver(function(ms){"
+          + "for(var i=0;i<ms.length;i++){var a=ms[i].addedNodes;"
+          + "for(var j=0;j<a.length;j++)kill(a[j]);}});"
+          + "ob.observe(document.documentElement||document.body,{childList:true,subtree:true});"
+          + "}catch(e){}"
+          + "var adOpen=false,seekDone=false,tries=0;"
           + "window.__ytAdTimer=setInterval(function(){"
-          + "try{var b=document.querySelector('.ytp-ad-skip-button,.ytp-ad-skip-button-modern,"
+          + "var v=document.querySelector('video');"
+          + "var ad=document.querySelector('.ad-showing');"
+          + "if(ad&&v){"
+          + "if(!adOpen){adOpen=true;seekDone=false;tries=0;}"
+          + "var b=document.querySelector('.ytp-ad-skip-button,.ytp-ad-skip-button-modern,"
           + ".ytp-ad-skip-button-text,.ytp-ad-skip-button-icon-only');"
-          + "if(b)b.click();}catch(e){}"
-          + "},1000);"
+          + "if(b){try{b.click();}catch(e){}}"
+          + "if(__AGGRESSIVE__&&!seekDone&&++tries>3){seekDone=true;"
+          + "setTimeout(function(){var v2=document.querySelector('video');"
+          + "if(v2&&document.querySelector('.ad-showing')){"
+          + "try{v2.currentTime=(v2.duration&&isFinite(v2.duration))?"
+          + "Math.max(0,v2.duration-0.25):Math.min(v2.currentTime+30,300);}catch(e){}"
+          + "}},300);}"
+          + "}else{adOpen=false;seekDone=false;tries=0;}"
+          + "},400);"
           + "})();";
 
     private static final int REQ_FILE = 1001;
@@ -100,6 +126,7 @@ public class MainActivity extends Activity {
     private long lastBack = 0;
     private boolean adBlockEnabled = true;
     private boolean backgroundEnabled = true;
+    private boolean aggressiveAds = true;
     private boolean receiverRegistered = false;
 
     private final BroadcastReceiver controlReceiver = new BroadcastReceiver() {
@@ -125,6 +152,7 @@ public class MainActivity extends Activity {
 
         adBlockEnabled = Prefs.isAdBlock(this);
         backgroundEnabled = Prefs.isBackground(this);
+        aggressiveAds = Prefs.isAggressive(this);
 
         registerControlReceiver();
         requestNotificationPermissionIfNeeded();
@@ -179,7 +207,8 @@ public class MainActivity extends Activity {
         }
         s.setUserAgentString(MOBILE_UA);
         w.setBackgroundColor(Color.BLACK);
-        w.setLayerType(View.LAYER_TYPE_HARDWARE, null);
+        // Do NOT force LAYER_TYPE_HARDWARE: it composites video into a GPU layer and
+        // causes blue flashes / flicker at high resolutions on older WebViews.
         w.setVerticalScrollBarEnabled(false);
         w.setHorizontalScrollBarEnabled(false);
     }
@@ -203,7 +232,7 @@ public class MainActivity extends Activity {
                 runJs(PLAYER_JS);
                 runJs(VISIBILITY_JS);
                 runJs(UI_JS);
-                if (adBlockEnabled) runJs(AD_JS);
+                if (adBlockEnabled) runJs(adJs());
                 hideSplash();
             }
 
@@ -373,6 +402,10 @@ public class MainActivity extends Activity {
         }
     }
 
+    private String adJs() {
+        return AD_JS_TEMPLATE.replace("__AGGRESSIVE__", aggressiveAds ? "true" : "false");
+    }
+
     private void runJs(String script) {
         try { web.evaluateJavascript(script, null); } catch (Exception ignored) { }
     }
@@ -407,6 +440,7 @@ public class MainActivity extends Activity {
         PopupMenu pm = new PopupMenu(this, anchor);
         pm.getMenu().add("Background playback: " + (backgroundEnabled ? "ON" : "OFF"));
         pm.getMenu().add("Ad blocker: " + (adBlockEnabled ? "ON" : "OFF"));
+        pm.getMenu().add("Aggressive ad skip: " + (aggressiveAds ? "ON" : "OFF"));
         pm.getMenu().add("Reload");
         pm.getMenu().add("Clear cache & cookies");
         pm.getMenu().add("About");
@@ -423,6 +457,11 @@ public class MainActivity extends Activity {
                 Prefs.setAdBlock(this, adBlockEnabled);
                 Toast.makeText(this, "Ad blocker " + (adBlockEnabled ? "on" : "off"), Toast.LENGTH_SHORT).show();
                 web.reload();
+            } else if (title.startsWith("Aggressive ad skip")) {
+                aggressiveAds = !aggressiveAds;
+                Prefs.setAggressive(this, aggressiveAds);
+                Toast.makeText(this, "Aggressive ad skip " + (aggressiveAds ? "on" : "off")
+                        + " — reload to apply", Toast.LENGTH_SHORT).show();
             } else if (title.equals("Reload")) {
                 web.reload();
             } else if (title.equals("Clear cache & cookies")) {
@@ -430,7 +469,7 @@ public class MainActivity extends Activity {
                 CookieManager.getInstance().removeAllCookies(null);
                 web.reload();
             } else if (title.equals("About")) {
-                Toast.makeText(this, "YouTube Web wrapper 1.1\nSign-in, fullscreen, background playback",
+                Toast.makeText(this, "YouTube Web wrapper 1.2\nAd blocking + flicker fix",
                         Toast.LENGTH_LONG).show();
             }
             return true;

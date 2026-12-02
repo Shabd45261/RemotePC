@@ -7,6 +7,7 @@ final class Prefs {
     private static final String NAME = "ytweb_settings";
     private static final String KEY_ADBLOCK = "adblock";
     private static final String KEY_BACKGROUND = "background";
+    private static final String KEY_AGGRESSIVE = "aggressive";
 
     private Prefs() {
     }
@@ -29,5 +30,13 @@ final class Prefs {
 
     static void setBackground(Context c, boolean v) {
         p(c).edit().putBoolean(KEY_BACKGROUND, v).apply();
+    }
+
+    static boolean isAggressive(Context c) {
+        return p(c).getBoolean(KEY_AGGRESSIVE, true);
+    }
+
+    static void setAggressive(Context c, boolean v) {
+        p(c).edit().putBoolean(KEY_AGGRESSIVE, v).apply();
     }
 }

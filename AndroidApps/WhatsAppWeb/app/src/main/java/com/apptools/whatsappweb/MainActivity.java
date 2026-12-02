@@ -107,7 +107,7 @@ public class MainActivity extends Activity {
         s.setUserAgentString(desktopMode ? DESKTOP_UA : MOBILE_UA);
 
         web.setBackgroundColor(Color.WHITE);
-        web.setLayerType(View.LAYER_TYPE_HARDWARE, null);
+        // Avoid forcing a hardware layer: it can make video surfaces flicker.
         web.setVerticalScrollBarEnabled(false);
         web.setHorizontalScrollBarEnabled(false);
 
@@ -196,7 +196,8 @@ public class MainActivity extends Activity {
                 "(function(){"
               + "var s=document.createElement('style');s.type='text/css';"
               + "s.textContent='"
-              + "*{ -webkit-tap-highlight-color: rgba(0,0,0,0) !important; }"
+              + "a,button,[role=button],[contenteditable=true],video{"
+              + "-webkit-tap-highlight-color: transparent !important;}"
               + "a:active,button:active,[role=button]:active,[contenteditable=true]:active{opacity:.65 !important;}"
               + "';"
               + "(document.head||document.documentElement).appendChild(s);"

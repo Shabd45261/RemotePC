@@ -4,8 +4,8 @@ Two standalone Android Studio projects:
 
 | Project | Package | APK |
 |---|---|---|
-| `WhatsAppWeb` | `com.apptools.whatsappweb` | `apks/WhatsAppWeb-v1.0.apk` |
-| `YouTubeWeb` | `com.apptools.youtubeweb` | `apks/YouTubeWeb-v1.1.apk` |
+| `WhatsAppWeb` | `com.apptools.whatsappweb` | `apks/WhatsAppWeb-v1.1.apk` |
+| `YouTubeWeb` | `com.apptools.youtubeweb` | `apks/YouTubeWeb-v1.2.apk` |
 
 Both are **minSdk 21 (Android 5.0 Lollipop)**, compileSdk 36, targetSdk 34, Java 17, no third-party dependencies.
 
@@ -14,8 +14,8 @@ Both are **minSdk 21 (Android 5.0 Lollipop)**, compileSdk 36, targetSdk 34, Java
 With a device connected and USB debugging on:
 
 ```
-adb install -r apks\WhatsAppWeb-v1.0.apk
-adb install -r apks\YouTubeWeb-v1.1.apk
+adb install -r apks\WhatsAppWeb-v1.1.apk
+adb install -r apks\YouTubeWeb-v1.2.apk
 ```
 
 Or just copy the APKs to the phone and tap them (enable "Install unknown apps" for your file manager).
@@ -58,6 +58,11 @@ gradlew assembleDebug
 - **Sign-in**: enabled multiple windows and implemented `onCreateWindow`, so Google's OAuth popup (accounts.google.com) opens in a dialog and completes. Third-party cookies are enabled for the popup too.
 - **Fullscreen**: implemented `onShowCustomView` / `onHideCustomView` with a real fullscreen container, immersive flags, and landscape rotation. Back exits fullscreen first.
 - **Buffering**: removed the aggressive ad-skip JS that force-seeked the player every 400 ms and hid its ad overlay (this caused a seek/rebuffer loop). Ad blocking is now safe: host-level blocking plus in-feed ad CSS and clicking "Skip ad" only when it actually appears. Also switched to a device-width viewport instead of a scaled desktop layout.
+
+## v1.2 / v1.1 fixes
+
+- **Ad blocker (YouTube v1.2)**: replaced the one-time CSS+interval approach with a `MutationObserver` that removes in-feed ad elements as they appear, a broader ad selector list, and a Skip-button clicker. Added an **Aggressive ad skip** toggle (default on): it seeks past an ad **once**, not repeatedly — the old repeated seek was what caused buffering. Turn it off if the player ever stalls.
+- **Flicker fix (both apps)**: removed `setLayerType(LAYER_TYPE_HARDWARE)` from the WebViews. Forcing video into a GPU layer caused blue/green flashes at higher resolutions on older WebViews. The tap-highlight CSS is now scoped to actual clickable elements and `video` instead of every element on the page.
 
 ## Notes / limitations
 
