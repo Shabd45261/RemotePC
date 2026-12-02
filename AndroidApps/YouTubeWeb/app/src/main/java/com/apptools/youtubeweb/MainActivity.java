@@ -66,9 +66,15 @@ public class MainActivity extends Activity {
     // so names and bars keep their correct colours instead of being force-inverted.
     private static final String DARK_JS =
             "(function(){"
+          + "try{document.documentElement.style.colorScheme='dark';}catch(e){}"
+          + "if(!window.__ytDarkMM){window.__ytDarkMM=true;var _mm=window.matchMedia;"
+          + "window.matchMedia=function(q){try{"
+          + "if(/prefers-color-scheme\\s*:\\s*dark/i.test(q))return{matches:true,media:q,onchange:null,addListener:function(){},removeListener:function(){},addEventListener:function(){},removeEventListener:function(){},dispatchEvent:function(){return false;}};"
+          + "if(/prefers-color-scheme\\s*:\\s*light/i.test(q))return{matches:false,media:q,onchange:null,addListener:function(){},removeListener:function(){},addEventListener:function(){},removeEventListener:function(){},dispatchEvent:function(){return false;}};"
+          + "}catch(e){}return _mm.call(this,q);};}"
           + "try{var old=document.getElementById('ytweb-dark');if(old)old.remove();"
           + "var st=document.createElement('style');st.type='text/css';st.id='ytweb-dark';"
-          + "st.textContent='html{"
+          + "st.textContent='html{color-scheme:dark!important;"
           + "--yt-spec-base-background:#0f0f0f!important;"
           + "--yt-spec-raised-background:#212121!important;"
           + "--yt-spec-menu-background:#282828!important;"
@@ -92,7 +98,14 @@ public class MainActivity extends Activity {
           + "--yt-spec-badge-chip-background:#3f3f3f!important;"
           + "--yt-spec-empty-card:#212121!important;"
           + "--yt-spec-wordmark-stroke:#fff!important;"
-          + "}body{background:#0f0f0f!important;color:#f1f1f1!important;}';"
+          + "}body{background:#0f0f0f!important;color:#f1f1f1!important;}"
+          + "ytm-app,ytd-app,#app,#content,#page-manager{background:#0f0f0f!important;}"
+          + "ytd-masthead,#masthead,#header,ytd-mini-guide-renderer,#guide,#guide-wrapper,ytm-header,app-header,ytm-app-header,tp-yt-app-header,.app-header,#frosted-glass{background:#0f0f0f!important;}"
+          + "ytm-pivot-bar,ytm-bottom-nav,ytm-bottom-navigation,ytd-app-pivot-bar-renderer,#bottom-nav,.pivot-bar{background:#0f0f0f!important;border-top-color:#262626!important;}"
+          + "#video-title,.title,.title.ytd-rich-grid-media,ytd-rich-grid-media #video-title,ytm-rich-item-renderer .title,ytm-media-meta-style-renderer,h3,h1,.media-item-metadata h3,a#video-title{color:#f1f1f1!important;}"
+          + ".subscribe-button,.ytm-subscribe-button,ytm-subscribe-button-renderer,button[aria-label*=Subscribe],[aria-label*=Subscribe] button,.ytp-subscribe-button{background:#c00!important;color:#fff!important;}"
+          + ".subscribe-button *,.ytm-subscribe-button *,ytm-subscribe-button-renderer *,[aria-label*=Subscribe] *{color:#fff!important;fill:#fff!important;}"
+          + "';"
           + "(document.head||document.documentElement).appendChild(st);}catch(e){}"
           + "})();";
 
@@ -128,15 +141,27 @@ public class MainActivity extends Activity {
           + "return new Response(JSON.stringify(j),{status:r.status,statusText:r.statusText,headers:r.headers});"
           + "}).catch(function(){return r;});});};}catch(e){}})();"
             // 4. Cap playback quality (works for normal videos and Shorts)
+          + "var __ytCapped=(typeof WeakMap!=='undefined')?new WeakMap():null;"
           + "window.__ytCap=function(){var q=__YT_QUALITY__;if(!q)return;"
-          + "var es=document.querySelectorAll('ytd-player,shorts-player,ytd-shorts-player-renderer,#player');"
-          + "for(var i=0;i<es.length;i++){try{var p=es[i].getPlayer&&es[i].getPlayer();"
-          + "if(p){try{p.setPlaybackQualityRange(q,q);}catch(e){}"
-          + "try{p.setPlaybackQuality(q);}catch(e){}}}catch(e){}}};"
-          + "window.__ytCap();setInterval(window.__ytCap,1500);"
+          // Never force quality on Shorts: repeatedly resetting it rebuffers and glitches.
+          + "var es=document.querySelectorAll('ytd-player,#player');"
+          + "for(var i=0;i<es.length;i++){try{var el=es[i];"
+          + "if(el.closest&&el.closest('shorts-player,ytd-shorts-player-renderer,ytd-reel-video-renderer,#shorts-container'))continue;"
+          + "var p=el.getPlayer&&el.getPlayer();if(!p)continue;"
+          + "var key='';try{var vd=p.getVideoData?p.getVideoData():null;key=vd?vd.video_id:'';}catch(e){}"
+          + "var stamp=q+'|'+key;"
+          + "if(__ytCapped&&__ytCapped.get(el)===stamp)continue;"
+          + "if(__ytCapped)__ytCapped.set(el,stamp);"
+          + "try{p.setPlaybackQualityRange(q,q);}catch(e){}"
+          + "try{p.setPlaybackQuality(q);}catch(e){}}catch(e){}}};"
+          + "window.__ytCap();setInterval(window.__ytCap,2500);"
             // 5. In-feed ad removal as nodes appear
           + "var sel='ytd-ad-slot-renderer,ytd-in-feed-ad-layout-renderer,ytd-display-ad-renderer,"
-          + "ytd-ad-slot-betting-renderer,ytd-inline-survey-renderer,ytd-promoted-sparkles-web-renderer';"
+          + "ytd-ad-slot-betting-renderer,ytd-inline-survey-renderer,ytd-promoted-sparkles-web-renderer,"
+          + "ytm-ad-slot-renderer,ytm-in-feed-ad-layout-renderer,ytm-companion-ad-renderer,ytm-promoted-sparkles-web-renderer,"
+          + "ytd-promoted-video-renderer,ytd-promoted-sparkles-text-search-renderer,ytd-search-pyv-renderer,ytd-carousel-ad-renderer,"
+          + "ytm-promoted-video-renderer,ytd-video-masthead-ad-v3-renderer,ytd-primetime-promo-renderer,ytd-statement-banner-renderer,"
+          + "ytd-banner-promo-renderer,ytd-brand-video-singleton-renderer,ytd-compact-promoted-video-renderer';"
           + "var as=document.createElement('style');as.type='text/css';as.textContent=sel+'{display:none!important;}';"
           + "(document.head||document.documentElement).appendChild(as);"
           + "function kill(n){if(!n||n.nodeType!==1)return;"
@@ -146,6 +171,17 @@ public class MainActivity extends Activity {
           + "setTimeout(function(){for(var i=0;i<ms.length;i++){var a=ms[i].addedNodes;"
           + "for(var j=0;j<a.length;j++)kill(a[j]);}__ytHideApp();busy=false;},200);})"
           + ".observe(document.documentElement||document.body,{childList:true,subtree:true});}catch(e){}"
+            // Full-document sweep so no sponsored ad is left behind when several appear.
+          + "function sweepAds(){try{"
+          + "var l=document.querySelectorAll(sel);for(var i=0;i<l.length;i++){try{l[i].remove();}catch(e){}}"
+          + "var labs=document.querySelectorAll('ytm-badge,.ytm-badge,.badge,ytd-badge-supported-renderer,[aria-label=Sponsored],[aria-label=sponsored],ytm-ad-badge');"
+          + "for(var i=0;i<labs.length;i++){var e=labs[i];var t=((e.textContent||'')+' '+(e.getAttribute('aria-label')||'')).trim();"
+          + "if(!/sponsored/i.test(t))continue;"
+          + "var p=e,k=0;while(p&&k<8){"
+          + "if(p.matches&&p.matches('ytd-rich-item-renderer,ytm-rich-item-renderer,article,ytd-ad-slot-renderer,ytm-ad-slot-renderer,li,.rich-item,.video-with-context,.video-with-context-renderer')){try{p.remove();}catch(e2){}break;}"
+          + "p=p.parentElement;k++;}}"
+          + "__ytHideApp();}catch(e){}}"
+          + "sweepAds();setInterval(sweepAds,700);"
             // 6. Skip / one-time seek past a pre-roll ad (no repeated seek loop)
           + "var adOpen=false,seekDone=false,tries=0;"
           + "setInterval(function(){var v=document.querySelector('video');"
@@ -281,6 +317,8 @@ public class MainActivity extends Activity {
             @Override
             public void onPageStarted(WebView v, String url, Bitmap favicon) {
                 progress.setVisibility(View.VISIBLE);
+                // Apply dark mode as early as possible so the page renders dark from the start.
+                if (darkMode) runJs(DARK_JS);
             }
 
             @Override

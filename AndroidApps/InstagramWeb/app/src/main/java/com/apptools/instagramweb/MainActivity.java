@@ -61,12 +61,33 @@ public class MainActivity extends Activity {
           + "if(v){if(v.paused)window.__igPlay();else v.pause();}};"
           + "})();";
 
+    // Force Instagram's native dark rendering by reporting prefers-color-scheme: dark,
+    // tell the page its color-scheme, and inject a dark fallback that never recolours media.
     private static final String DARK_JS =
-            "(function(){try{var old=document.getElementById('ig-dark');if(old)old.remove();"
+            "(function(){try{"
+          + "var de=document.documentElement;"
+          + "try{de.style.colorScheme='dark';}catch(e){}"
+          + "try{de.setAttribute('data-theme','dark');de.setAttribute('data-color-scheme','dark');}catch(e){}"
+          + "if(!window.__igDarkMM){window.__igDarkMM=true;var _mm=window.matchMedia;"
+          + "window.matchMedia=function(q){try{"
+          + "if(/prefers-color-scheme\\s*:\\s*dark/i.test(q))return{matches:true,media:q,onchange:null,"
+          + "addListener:function(){},removeListener:function(){},addEventListener:function(){},removeEventListener:function(){},dispatchEvent:function(){return false;}};"
+          + "if(/prefers-color-scheme\\s*:\\s*light/i.test(q))return{matches:false,media:q,onchange:null,"
+          + "addListener:function(){},removeListener:function(){},addEventListener:function(){},removeEventListener:function(){},dispatchEvent:function(){return false;}};"
+          + "}catch(e){}return _mm.call(this,q);};}"
+          + "var old=document.getElementById('ig-dark');if(old)old.remove();"
           + "var st=document.createElement('style');st.type='text/css';st.id='ig-dark';"
-          + "st.textContent='html,body{background:#000!important;color:#fafafa!important;}';"
-          + "(document.head||document.documentElement).appendChild(st);}catch(e){}"
-          + "})();";
+          + "st.textContent="
+          + "'html{color-scheme:dark!important;}"
+          + "html,body{background:#000!important;color:#fafafa!important;}"
+          + "body{-webkit-text-size-adjust:100%;}"
+          // never recolour media or hide logos/videos
+          + "img,video,canvas,picture,svg{background:transparent!important;}"
+          // common surfaces
+          + "header,footer,nav,[role=navigation],[role=dialog],[role=menu],[role=tablist]{background:#000!important;}"
+          + "';"
+          + "(document.head||document.documentElement).appendChild(st);"
+          + "}catch(e){}})();";
 
     /** Tap feedback, Open-in-app hiding, sponsored-post removal. */
     private static final String BOOT_JS =
@@ -200,10 +221,8 @@ public class MainActivity extends Activity {
             s.setMixedContentMode(WebSettings.MIXED_CONTENT_ALWAYS_ALLOW);
         }
         s.setUserAgentString(desktopMode ? DESKTOP_UA : MOBILE_UA);
-        if (Build.VERSION.SDK_INT >= 29) {
-            try { s.setForceDark(darkMode ? WebSettings.FORCE_DARK_ON : WebSettings.FORCE_DARK_OFF); }
-            catch (Exception ignored) { }
-        }
+        // No WebView FORCE_DARK here: algorithmic darkening double-inverts our injected
+        // dark theme, flickers, and can recolour images/video. We force dark in JS instead.
         w.setBackgroundColor(Color.BLACK);
         w.setVerticalScrollBarEnabled(false);
         w.setHorizontalScrollBarEnabled(false);
@@ -219,6 +238,8 @@ public class MainActivity extends Activity {
         web.setWebViewClient(new WebViewClient() {
             @Override public void onPageStarted(WebView v, String url, Bitmap favicon) {
                 progress.setVisibility(View.VISIBLE);
+                // Apply dark mode as early as possible so the page renders dark from the start.
+                if (darkMode) runJs(DARK_JS);
             }
 
             @Override public void onPageFinished(WebView v, String url) {
@@ -501,12 +522,14 @@ public class MainActivity extends Activity {
             } else if (title.startsWith("Dark mode")) {
                 darkMode = !darkMode;
                 Prefs.setDark(this, darkMode);
-                if (Build.VERSION.SDK_INT >= 29) {
-                    try { web.getSettings().setForceDark(darkMode
-                            ? WebSettings.FORCE_DARK_ON : WebSettings.FORCE_DARK_OFF); }
-                    catch (Exception ignored) { }
+                if (darkMode) {
+                    runJs(DARK_JS);
+                } else {
+                    runJs("(function(){try{var s=document.getElementById('ig-dark');if(s)s.remove();"
+                          + "document.documentElement.style.colorScheme='';"
+                          + "document.documentElement.removeAttribute('data-theme');"
+                          + "document.documentElement.removeAttribute('data-color-scheme');}catch(e){}})()");
                 }
-                if (!darkMode) runJs("(function(){var s=document.getElementById('ig-dark');if(s)s.remove();})()");
                 Toast.makeText(this, "Dark mode " + (darkMode ? "on" : "off"), Toast.LENGTH_SHORT).show();
                 web.reload();
             } else if (title.startsWith("Desktop site")) {

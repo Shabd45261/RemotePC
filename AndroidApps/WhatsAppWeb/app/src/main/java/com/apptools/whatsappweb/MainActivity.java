@@ -48,13 +48,25 @@ public class MainActivity extends Activity {
 
     private static final String DARK_JS =
             "(function(){"
+          + "try{document.documentElement.style.colorScheme='dark';}catch(e){}"
+          + "try{localStorage.setItem('theme','dark');}catch(e){}"
+          + "try{document.documentElement.setAttribute('data-theme','dark');}catch(e){}"
+          + "if(!window.__waDarkMM){window.__waDarkMM=true;"
           + "try{var om=window.matchMedia;window.matchMedia=function(q){"
-          + "if(/prefers-color-scheme:\\s*dark/.test(q))return {matches:true,media:q,"
-          + "addListener:function(){},removeListener:function(){},"
-          + "addEventListener:function(){},removeEventListener:function(){}};"
-          + "return om.call(this,q);};}catch(e){}"
-          + "try{var st=document.createElement('style');st.type='text/css';"
-          + "st.textContent='html,body{background:#000!important;color:#eee!important;}';"
+          + "try{if(/prefers-color-scheme\\s*:\\s*dark/i.test(q))return{matches:true,media:q,onchange:null,"
+          + "addListener:function(){},removeListener:function(){},addEventListener:function(){},removeEventListener:function(){},dispatchEvent:function(){return false;}};"
+          + "if(/prefers-color-scheme\\s*:\\s*light/i.test(q))return{matches:false,media:q,onchange:null,"
+          + "addListener:function(){},removeListener:function(){},addEventListener:function(){},removeEventListener:function(){},dispatchEvent:function(){return false;}};"
+          + "}catch(e){}return om.call(this,q);};}catch(e){}}"
+          + "try{var st=document.createElement('style');st.type='text/css';st.id='waweb-dark';"
+          + "st.textContent='html{color-scheme:dark!important;}html,body{background:#0a0a0a!important;color:#e9edef!important;}"
+          + "html,body{background-color:#0a0a0a!important;}"
+          // never recolour or hide logos / icons / media
+          + "img,svg,video,canvas,picture,[data-icon]{background:transparent!important;}"
+          + "img,svg{opacity:1!important;visibility:visible!important;}"
+          // keep the brand logo visible on dark loading screens
+          + ".landing-main,.landing-title,#app,.app-wrapper{background:#0a0a0a!important;}"
+          + "';"
           + "(document.head||document.documentElement).appendChild(st);}catch(e){}"
           + "})();";
 
@@ -123,13 +135,9 @@ public class MainActivity extends Activity {
             s.setMixedContentMode(WebSettings.MIXED_CONTENT_ALWAYS_ALLOW);
         }
         s.setUserAgentString(desktopMode ? DESKTOP_UA : MOBILE_UA);
-        if (Build.VERSION.SDK_INT >= 29) {
-            try {
-                s.setForceDark(darkMode ? WebSettings.FORCE_DARK_ON : WebSettings.FORCE_DARK_OFF);
-            } catch (Exception ignored) { }
-        }
-
-        web.setBackgroundColor(Color.WHITE);
+        // No WebView FORCE_DARK here: algorithmic darkening double-inverts WhatsApp's own
+        // dark theme and can hide the brand logo. We force dark in JS instead.
+        web.setBackgroundColor(darkMode ? Color.BLACK : Color.WHITE);
         // Avoid forcing a hardware layer: it can make video surfaces flicker.
         web.setVerticalScrollBarEnabled(false);
         web.setHorizontalScrollBarEnabled(false);
@@ -143,6 +151,10 @@ public class MainActivity extends Activity {
             @Override
             public void onPageStarted(WebView v, String url, Bitmap favicon) {
                 progress.setVisibility(View.VISIBLE);
+                // Apply dark mode as early as possible so the loading screen + logo stay dark.
+                if (darkMode) {
+                    try { web.evaluateJavascript(DARK_JS, null); } catch (Exception ignored) { }
+                }
             }
 
             @Override
@@ -244,6 +256,21 @@ public class MainActivity extends Activity {
               + "try{var busy=false;new MutationObserver(function(){"
               + "if(busy)return;busy=true;setTimeout(function(){__waHidePromo();busy=false;},200);"
               + "}).observe(document.documentElement||document.body,{childList:true,subtree:true});}catch(e){}"
+              // Keyboard fix: clicking a button must not steal focus into an editable / pop the keyboard.
+              + "(function(){"
+              + "function isEditable(el){if(!el)return false;var t=(el.tagName||'').toLowerCase();"
+              + "if(t==='input'||t==='textarea')return true;if(el.isContentEditable)return true;"
+              + "var ce=el.getAttribute&&el.getAttribute('contenteditable');return ce===''||ce==='true'||ce==='plaintext-only';}"
+              + "var userEditing=false;"
+              + "function track(e){var t=e.target;userEditing=isEditable(t)||(t&&t.closest&&!!t.closest('input,textarea,[contenteditable]'));}"
+              + "document.addEventListener('pointerdown',track,true);"
+              + "document.addEventListener('touchstart',track,true);"
+              + "document.addEventListener('mousedown',track,true);"
+              + "if(!window.__waFocusGuard){window.__waFocusGuard=true;var origFocus=HTMLElement.prototype.focus;"
+              + "HTMLElement.prototype.focus=function(){"
+              + "if(isEditable(this)&&!userEditing){return;}"
+              + "return origFocus.apply(this,arguments);};}"
+              + "})();"
               + "})();";
         try { web.evaluateJavascript(js, null); } catch (Exception ignored) { }
     }
@@ -332,12 +359,7 @@ public class MainActivity extends Activity {
             } else if (title.startsWith("Dark mode")) {
                 darkMode = !darkMode;
                 Prefs.setDark(this, darkMode);
-                if (Build.VERSION.SDK_INT >= 29) {
-                    try {
-                        web.getSettings().setForceDark(darkMode
-                                ? WebSettings.FORCE_DARK_ON : WebSettings.FORCE_DARK_OFF);
-                    } catch (Exception ignored) { }
-                }
+                web.setBackgroundColor(darkMode ? Color.BLACK : Color.WHITE);
                 Toast.makeText(this, "Dark mode " + (darkMode ? "on" : "off"), Toast.LENGTH_SHORT).show();
                 web.reload();
             } else if (title.equals("Reload")) {

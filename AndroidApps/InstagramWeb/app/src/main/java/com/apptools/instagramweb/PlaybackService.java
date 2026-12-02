@@ -54,7 +54,9 @@ public class PlaybackService extends Service {
 
         if (!active) {
             active = true;
-            acquireAudioFocus();
+            // NOTE: we deliberately do NOT request audio focus. Stealing audio focus from
+            // the WebView pauses/resumes media and makes videos glitch. We only keep the
+            // process + audio session alive for background playback.
             if (wakeLock != null && !wakeLock.isHeld()) wakeLock.acquire();
             startForegroundCompat(buildNotification());
         }
@@ -147,7 +149,6 @@ public class PlaybackService extends Service {
 
     @Override
     public void onDestroy() {
-        abandonAudioFocus();
         if (wakeLock != null && wakeLock.isHeld()) wakeLock.release();
         active = false;
         super.onDestroy();
