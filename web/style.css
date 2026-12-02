@@ -1,0 +1,106 @@
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body {
+  margin: 0; padding: 0; width: 100%; height: 100%;
+  background: #000; color: #eee; overflow: hidden;
+  font-family: system-ui, -apple-system, sans-serif;
+  touch-action: none; user-select: none; -webkit-user-select: none;
+}
+body { display: flex; align-items: center; justify-content: center; }
+
+#stage { position: relative; overflow: hidden; background: #000; touch-action: none; }
+#stage.wide { width: 100vw; height: 100vh; }
+#stage.portrait { width: 56.25vh; max-width: 100vw; height: 177.78vw; max-height: 100vh; }
+
+#screen {
+  display: block; width: 100%; height: 100%;
+  object-fit: contain; object-position: 50% 50%;
+  image-rendering: auto; pointer-events: none;
+}
+#stage.portrait #screen { object-fit: cover; }
+
+#error {
+  position: absolute; left: 50%; top: 45%; transform: translate(-50%, -50%);
+  z-index: 30; max-width: 86%; padding: 14px 18px; border-radius: 12px;
+  background: rgba(120,20,20,.92); color: #fff; font-size: 15px; text-align: center;
+}
+#error.hidden { display: none; }
+
+#topbar {
+  position: absolute; top: 8px; left: 8px; right: 8px;
+  display: flex; gap: 8px; z-index: 20; pointer-events: none;
+}
+#topbar button, #panbar button {
+  pointer-events: auto;
+  background: rgba(20,20,20,.72); color: #fff; border: 1px solid rgba(255,255,255,.25);
+  border-radius: 10px; font-size: 15px; min-width: 46px; height: 36px;
+  backdrop-filter: blur(6px);
+}
+#topbar button:active, #panbar button:active { background: rgba(80,140,255,.75); }
+
+#panbar {
+  position: absolute; bottom: 14px; left: 0; right: 0; z-index: 20;
+  display: flex; align-items: center; justify-content: center; gap: 14px;
+  pointer-events: none;
+}
+#panbar.hidden { display: none; }
+#panbar span {
+  pointer-events: none; font-size: 13px; padding: 4px 10px; border-radius: 10px;
+  background: rgba(20,20,20,.72); border: 1px solid rgba(255,255,255,.2);
+}
+#panbar button { width: 58px; height: 44px; font-size: 20px; }
+
+#fab {
+  position: fixed; top: 70px; right: 14px; z-index: 50;
+  width: 52px; height: 52px; border-radius: 50%;
+  background: rgba(30,110,230,.85); color: #fff;
+  border: 2px solid rgba(255,255,255,.5);
+  font-size: 22px; line-height: 1; box-shadow: 0 3px 12px rgba(0,0,0,.6);
+  touch-action: none;
+}
+#fab.hidden { display: none; }
+
+/* ---------- in-app mouse ---------- */
+#mousePad {
+  position: fixed; bottom: 8px; left: 50%; transform: translateX(-50%);
+  z-index: 60; width: 156px; height: 176px; display: flex; gap: 4px;
+  background: rgba(15,15,18,.92); padding: 6px; border-radius: 16px;
+  border: 1px solid rgba(255,255,255,.25); touch-action: none;
+}
+#mousePad.hidden { display: none; }
+.mouse-half {
+  flex: 1; display: flex; align-items: center; justify-content: center;
+  border: 2px solid rgba(255,255,255,.55); border-radius: 12px;
+  font-size: 26px; font-weight: 700; color: #ddd; touch-action: none;
+}
+.mouse-half:active { background: rgba(80,140,255,.6); }
+.mouse-scroll {
+  position: absolute; bottom: -30px; left: 6px; right: 6px; height: 24px;
+  border-radius: 10px; background: rgba(40,40,45,.95); border: 1px solid #666;
+  color: #ccc; font-size: 11px; text-align: center; line-height: 22px; touch-action: none;
+}
+
+/* ---------- in-app keyboard ---------- */
+#vkb {
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 60;
+  background: rgba(18,18,20,.97); border-top: 1px solid #4a4a50;
+  padding: 6px 4px 10px; touch-action: none;
+}
+#vkb.hidden { display: none; }
+#chordBar {
+  font-size: 12px; color: #cdd6e4; padding: 3px 8px 7px; min-height: 22px;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+#vkbKeys { display: flex; flex-direction: column; gap: 5px; }
+.vkb-row { display: flex; justify-content: center; gap: 5px; }
+.vkb-key {
+  flex: 1 1 0; min-width: 0; height: 42px; border-radius: 8px;
+  background: #2f3338; color: #eee; border: 1px solid #45494f;
+  font-size: 15px; touch-action: none; user-select: none; -webkit-user-select: none;
+  display: flex; align-items: center; justify-content: center;
+}
+.vkb-key.wide { flex: 2 1 0; }
+.vkb-key.extra { flex: 3 1 0; }
+.vkb-key.mod { background: #3a3f45; }
+.vkb-key.send { background: #2b6cb0; border-color: #6aa5e8; color: #fff; }
+.vkb-key.sel { background: #1e6ee6; border-color: #9cc4ff; color: #fff; }
+.vkb-key:active { background: #4a5560; }

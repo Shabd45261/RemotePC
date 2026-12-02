@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>RemotePC</title>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<div id="stage" class="wide">
+  <img id="screen" alt="PC screen" draggable="false">
+  <div id="error" class="hidden"></div>
+
+  <div id="topbar">
+    <button id="modeBtn" type="button">16:9</button>
+    <button id="mouseBtn" type="button">MOUSE</button>
+    <button id="infoBtn" type="button">i</button>
+  </div>
+
+  <div id="panbar" class="hidden">
+    <button id="panLeft" type="button">&#9664;</button>
+    <span id="panLabel">50%</span>
+    <button id="panRight" type="button">&#9654;</button>
+  </div>
+</div>
+
+<button id="fab" type="button" aria-label="Keyboard">&#9000;</button>
+
+<!-- Mouse panel: left half = left click, right half = right click -->
+<div id="mousePad" class="hidden">
+  <div id="mouseLeft" class="mouse-half">L</div>
+  <div id="mouseRight" class="mouse-half">R</div>
+  <div id="mouseScroll" class="mouse-scroll">SCROLL</div>
+</div>
+
+<!-- In-app keyboard -->
+<div id="vkb" class="hidden">
+  <div id="chordBar"><span id="chordText">Tap keys to build a combo, then press SEND</span></div>
+  <div id="vkbKeys"></div>
+</div>
+
+<script src="/app.js"></script>
+</body>
+</html>
