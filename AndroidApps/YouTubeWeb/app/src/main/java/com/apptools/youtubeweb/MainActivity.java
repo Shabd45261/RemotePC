@@ -17,6 +17,7 @@ import android.os.Build;
 import android.os.Bundle;
 import android.os.Message;
 import android.view.KeyEvent;
+import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.animation.AlphaAnimation;
@@ -61,15 +62,37 @@ public class MainActivity extends Activity {
           + "try{document.dispatchEvent(new Event('visibilitychange'));}catch(e){}"
           + "})();";
 
+    // YouTube's own dark palette. These custom properties inherit into its shadow DOM,
+    // so names and bars keep their correct colours instead of being force-inverted.
     private static final String DARK_JS =
             "(function(){"
-          + "try{var om=window.matchMedia;window.matchMedia=function(q){"
-          + "if(/prefers-color-scheme:\\s*dark/.test(q))return {matches:true,media:q,"
-          + "addListener:function(){},removeListener:function(){},"
-          + "addEventListener:function(){},removeEventListener:function(){}};"
-          + "return om.call(this,q);};}catch(e){}"
-          + "try{var st=document.createElement('style');st.type='text/css';"
-          + "st.textContent='html,body{background:#000!important;color:#eee!important;}';"
+          + "try{var old=document.getElementById('ytweb-dark');if(old)old.remove();"
+          + "var st=document.createElement('style');st.type='text/css';st.id='ytweb-dark';"
+          + "st.textContent='html{"
+          + "--yt-spec-base-background:#0f0f0f!important;"
+          + "--yt-spec-raised-background:#212121!important;"
+          + "--yt-spec-menu-background:#282828!important;"
+          + "--yt-spec-text-primary:#f1f1f1!important;"
+          + "--yt-spec-text-secondary:#aaa!important;"
+          + "--yt-spec-text-disabled:#717171!important;"
+          + "--yt-spec-icon-inactive:#aaa!important;"
+          + "--yt-spec-icon-active-other:#f1f1f1!important;"
+          + "--yt-spec-general-background-a:#0f0f0f!important;"
+          + "--yt-spec-general-background-b:#181818!important;"
+          + "--yt-spec-general-background-c:#212121!important;"
+          + "--yt-spec-static-navbar-background:#0f0f0f!important;"
+          + "--yt-spec-search-box-background:#121212!important;"
+          + "--yt-spec-10-percent-layer:rgba(255,255,255,.1)!important;"
+          + "--yt-spec-20-percent-layer:rgba(255,255,255,.2)!important;"
+          + "--yt-spec-40-percent-layer:rgba(255,255,255,.4)!important;"
+          + "--yt-spec-60-percent-layer:rgba(255,255,255,.6)!important;"
+          + "--yt-spec-additive-overlay-color:rgba(255,255,255,.05)!important;"
+          + "--yt-spec-brand-button-background:#f03!important;"
+          + "--yt-spec-call-to-action:#3ea6ff!important;"
+          + "--yt-spec-badge-chip-background:#3f3f3f!important;"
+          + "--yt-spec-empty-card:#212121!important;"
+          + "--yt-spec-wordmark-stroke:#fff!important;"
+          + "}body{background:#0f0f0f!important;color:#f1f1f1!important;}';"
           + "(document.head||document.documentElement).appendChild(st);}catch(e){}"
           + "})();";
 
@@ -196,6 +219,7 @@ public class MainActivity extends Activity {
         findViewById(R.id.more).setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) { showMenu(v); }
         });
+        makeDraggable(findViewById(R.id.more));
 
         web.postDelayed(new Runnable() {
             @Override public void run() { hideSplash(); }
@@ -240,11 +264,7 @@ public class MainActivity extends Activity {
             s.setMixedContentMode(WebSettings.MIXED_CONTENT_ALWAYS_ALLOW);
         }
         s.setUserAgentString(MOBILE_UA);
-        if (Build.VERSION.SDK_INT >= 29) {
-            try {
-                s.setForceDark(darkMode ? WebSettings.FORCE_DARK_ON : WebSettings.FORCE_DARK_OFF);
-            } catch (Exception ignored) { }
-        }
+        // No FORCE_DARK here: it double-inverts YouTube's own theme and hides text.
         w.setBackgroundColor(Color.BLACK);
         w.setVerticalScrollBarEnabled(false);
         w.setHorizontalScrollBarEnabled(false);
@@ -473,6 +493,41 @@ public class MainActivity extends Activity {
         splash.startAnimation(anim);
     }
 
+    /** Lets the user drag the settings button away from the site's own controls. */
+    private void makeDraggable(final View button) {
+        button.setOnTouchListener(new View.OnTouchListener() {
+            private int lastX, lastY;
+            private boolean moved;
+
+            @Override
+            public boolean onTouch(View v, MotionEvent event) {
+                FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) v.getLayoutParams();
+                switch (event.getActionMasked()) {
+                    case MotionEvent.ACTION_DOWN:
+                        lastX = (int) event.getRawX();
+                        lastY = (int) event.getRawY();
+                        moved = false;
+                        return false;
+                    case MotionEvent.ACTION_MOVE: {
+                        int dx = (int) event.getRawX() - lastX;
+                        int dy = (int) event.getRawY() - lastY;
+                        if (Math.abs(dx) > 6 || Math.abs(dy) > 6) moved = true;
+                        lp.rightMargin = Math.max(0, lp.rightMargin - dx);
+                        lp.bottomMargin = Math.max(0, lp.bottomMargin - dy);
+                        v.setLayoutParams(lp);
+                        lastX = (int) event.getRawX();
+                        lastY = (int) event.getRawY();
+                        return true;
+                    }
+                    case MotionEvent.ACTION_UP:
+                        return moved;
+                    default:
+                        return false;
+                }
+            }
+        });
+    }
+
     private void showMenu(View anchor) {
         PopupMenu pm = new PopupMenu(this, anchor);
         pm.getMenu().add("Background playback: " + (backgroundEnabled ? "ON" : "OFF"));
@@ -509,11 +564,8 @@ public class MainActivity extends Activity {
             } else if (title.startsWith("Dark mode")) {
                 darkMode = !darkMode;
                 Prefs.setDark(this, darkMode);
-                if (Build.VERSION.SDK_INT >= 29) {
-                    try {
-                        web.getSettings().setForceDark(darkMode
-                                ? WebSettings.FORCE_DARK_ON : WebSettings.FORCE_DARK_OFF);
-                    } catch (Exception ignored) { }
+                if (!darkMode) {
+                    runJs("(function(){var s=document.getElementById('ytweb-dark');if(s)s.remove();})()");
                 }
                 Toast.makeText(this, "Dark mode " + (darkMode ? "on" : "off"), Toast.LENGTH_SHORT).show();
                 web.reload();
@@ -524,7 +576,7 @@ public class MainActivity extends Activity {
                 CookieManager.getInstance().removeAllCookies(null);
                 web.reload();
             } else if (title.equals("About")) {
-                Toast.makeText(this, "YouTube Web wrapper 1.4\nDark mode, ads blocked, quality capped",
+                Toast.makeText(this, "YouTube Web wrapper 1.5\nFixed dark theme, ads blocked, quality capped",
                         Toast.LENGTH_LONG).show();
             }
             return true;

@@ -14,7 +14,9 @@ import android.os.Bundle;
 import android.os.Environment;
 import android.provider.MediaStore;
 import android.view.KeyEvent;
+import android.view.MotionEvent;
 import android.view.View;
+import android.widget.FrameLayout;
 import android.view.animation.AlphaAnimation;
 import android.view.animation.Animation;
 import android.webkit.CookieManager;
@@ -91,6 +93,7 @@ public class MainActivity extends Activity {
         findViewById(R.id.more).setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) { showMenu(v); }
         });
+        makeDraggable(findViewById(R.id.more));
 
         // Safety net: never let the splash stick if the page never reports finished.
         web.postDelayed(new Runnable() {
@@ -269,6 +272,41 @@ public class MainActivity extends Activity {
             @Override public void onAnimationEnd(Animation a) { splash.setVisibility(View.GONE); }
         });
         splash.startAnimation(anim);
+    }
+
+    /** Lets the user drag the settings button away from the site's own controls. */
+    private void makeDraggable(final View button) {
+        button.setOnTouchListener(new View.OnTouchListener() {
+            private int lastX, lastY;
+            private boolean moved;
+
+            @Override
+            public boolean onTouch(View v, MotionEvent event) {
+                FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) v.getLayoutParams();
+                switch (event.getActionMasked()) {
+                    case MotionEvent.ACTION_DOWN:
+                        lastX = (int) event.getRawX();
+                        lastY = (int) event.getRawY();
+                        moved = false;
+                        return false;
+                    case MotionEvent.ACTION_MOVE: {
+                        int dx = (int) event.getRawX() - lastX;
+                        int dy = (int) event.getRawY() - lastY;
+                        if (Math.abs(dx) > 6 || Math.abs(dy) > 6) moved = true;
+                        lp.rightMargin = Math.max(0, lp.rightMargin - dx);
+                        lp.bottomMargin = Math.max(0, lp.bottomMargin - dy);
+                        v.setLayoutParams(lp);
+                        lastX = (int) event.getRawX();
+                        lastY = (int) event.getRawY();
+                        return true;
+                    }
+                    case MotionEvent.ACTION_UP:
+                        return moved;
+                    default:
+                        return false;
+                }
+            }
+        });
     }
 
     private void showMenu(View anchor) {
