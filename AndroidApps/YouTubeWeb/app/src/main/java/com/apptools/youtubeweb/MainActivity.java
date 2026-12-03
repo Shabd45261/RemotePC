@@ -499,11 +499,9 @@ public class MainActivity extends Activity {
     private void setImmersiveMode(boolean on) {
         immersiveMode = on;
         applyImmersiveMode(on);
-        if (on) {
-            setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE);
-        } else {
-            setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED);
-        }
+        // Do NOT force orientation here: Shorts are portrait and a forced landscape
+        // rotation pushes the player outside its container. YouTube's own fullscreen
+        // button already handles landscape via onShowCustomView().
     }
 
     private boolean isImmersiveMode() {

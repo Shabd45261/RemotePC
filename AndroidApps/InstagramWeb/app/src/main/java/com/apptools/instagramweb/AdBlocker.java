@@ -36,13 +36,10 @@ final class AdBlocker {
             "outbrain.com",
             "popads.net",
             "popunder.net",
-            // Additional Instagram ad hosts
-            "www.instagram.com/ads",
-            "s3.amazomaws.com/igads",
-            "graph.facebook.com/ads",
-            "connect.facebook.net/ads",
-            "www.facebook.com/ads",
-            "www.facebook.com/tr"
+            // Additional tracking/ad hosts (never block Instagram CDN or media hosts)
+            "facebook.net",
+            "pixel.quantserve.com",
+            "static.ads-twitter.com"
     )));
 
     private AdBlocker() {

@@ -453,11 +453,7 @@ public class MainActivity extends Activity {
     private void setImmersiveMode(boolean on) {
         immersiveMode = on;
         applyImmersiveMode(on);
-        if (on) {
-            setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE);
-        } else {
-            setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED);
-        }
+        // Do not force orientation: media keeps its natural aspect ratio.
     }
 
     private boolean isImmersiveMode() {

@@ -36,14 +36,10 @@ final class AdBlocker {
             "popads.net",
             "popunder.net",
             "bitcoinadvertising.com",
-            // Additional WhatsApp ad hosts
-            "www.whatsapp.com/ads",
-            "apiwhatsapp.com/ads",
-            "graph.facebook.com/ads",
-            "connect.facebook.net/ads",
-            "www.facebook.com/ads",
-            "www.facebook.com/tr",
-            "www.whatsapp.net/ads"
+            // Additional tracking/ad hosts (never block WhatsApp/WhatsApp CDN hosts)
+            "facebook.net",
+            "pixel.quantserve.com",
+            "static.ads-twitter.com"
     )));
 
     private AdBlocker() {

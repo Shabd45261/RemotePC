@@ -36,22 +36,13 @@ final class AdBlocker {
             "outbrain.com",
             "popads.net",
             "popunder.net",
-            // Additional YouTube ad hosts
-            "youtube.com/ads",
-            "googlevideo.com",
-            "ssl.google.com",
-            "www.google.com",
+            // Additional ad hosts (never block video/thumbnail/Google service hosts)
             "pagead2.googlesyndication.com",
             "adview.googlesyndication.com",
             "imasdk.googleapis.com",
             "pubads.g.doubleclick.net",
             "adstrad.g.doubleclick.net",
-            "google.com/ads",
-            "google.com/youtube/ads",
-            "doubleclick.net/dfas",
-            "stats.g.doubleclick.net",
-            "www.google-analytics.com/yt",
-            "yt3.ggpht.com/ads"
+            "stats.g.doubleclick.net"
     )));
 
     private AdBlocker() {
