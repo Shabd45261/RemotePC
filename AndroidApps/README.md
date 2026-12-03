@@ -4,9 +4,9 @@ Three standalone Android Studio projects:
 
 | Project | Package | APK |
 |---|---|---|
-| `WhatsAppWeb` | `com.apptools.whatsappweb` | `apks/WhatsAppWeb-v1.4.apk` |
-| `YouTubeWeb` | `com.apptools.youtubeweb` | `apks/YouTubeWeb-v1.5.apk` |
-| `InstagramWeb` | `com.apptools.instagramweb` | `apks/InstagramWeb-v1.0.apk` |
+| `WhatsAppWeb` | `com.apptools.whatsappweb` | `apks/WhatsAppWeb-v1.6.apk` |
+| `YouTubeWeb` | `com.apptools.youtubeweb` | `apks/YouTubeWeb-v1.7.apk` |
+| `InstagramWeb` | `com.apptools.instagramweb` | `apks/InstagramWeb-v1.2.apk` |
 
 All are **minSdk 21 (Android 5.0 Lollipop)**, compileSdk 36, targetSdk 34, Java 17, no third-party dependencies.
 
@@ -15,9 +15,9 @@ All are **minSdk 21 (Android 5.0 Lollipop)**, compileSdk 36, targetSdk 34, Java 
 With a device connected and USB debugging on:
 
 ```
-adb install -r apks\WhatsAppWeb-v1.4.apk
-adb install -r apks\YouTubeWeb-v1.5.apk
-adb install -r apks\InstagramWeb-v1.0.apk
+adb install -r apks\WhatsAppWeb-v1.6.apk
+adb install -r apks\YouTubeWeb-v1.7.apk
+adb install -r apks\InstagramWeb-v1.2.apk
 ```
 
 Or copy the APKs to the phone and tap them (enable "Install unknown apps" for your file manager).
@@ -67,6 +67,7 @@ gradlew assembleDebug
 
 ## Version fixes
 
+- **YouTube v1.7 / Instagram v1.2 / WhatsApp v1.6**: added a Fullscreen toggle in the ⋮ menu (immersive mode + landscape), stronger ad blocking (more ad/tracking hosts), and fixed the YouTube playback glitch where repeated quality capping every 2.5 s caused Shorts/high-resolution videos to rebuffer and reload.
 - **YouTube v1.5**: dark theme no longer uses `FORCE_DARK_ON` (it double-inverted YouTube's own theme, hiding channel names and leaving bars white). Now applies YouTube's dark CSS custom properties. ⋮ button moved to bottom-right and made draggable so the top search icon works.
 - **WhatsApp v1.4**: same draggable ⋮ fix.
 - **YouTube v1.4 / v1.3**: `Open in app` hiding, stronger ad stripping via fetch interception, 720p cap for videos and Shorts, dark mode added.
