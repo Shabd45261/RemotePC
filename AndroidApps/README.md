@@ -5,7 +5,7 @@ Three standalone Android Studio projects:
 | Project | Package | APK |
 |---|---|---|
 | `WhatsAppWeb` | `com.apptools.whatsappweb` | `apks/WhatsAppWeb-v1.7.apk` |
-| `YouTubeWeb` | `com.apptools.youtubeweb` | `apks/YouTubeWeb-v1.8.apk` |
+| `YouTubeWeb` | `com.apptools.youtubeweb` | `apks/YouTubeWeb-v1.9.apk` |
 | `InstagramWeb` | `com.apptools.instagramweb` | `apks/InstagramWeb-v1.3.apk` |
 
 All are **minSdk 21 (Android 5.0 Lollipop)**, compileSdk 36, targetSdk 34, Java 17, no third-party dependencies.
@@ -16,7 +16,7 @@ With a device connected and USB debugging on:
 
 ```
 adb install -r apks\WhatsAppWeb-v1.7.apk
-adb install -r apks\YouTubeWeb-v1.8.apk
+adb install -r apks\YouTubeWeb-v1.9.apk
 adb install -r apks\InstagramWeb-v1.3.apk
 ```
 
@@ -67,6 +67,7 @@ gradlew assembleDebug
 
 ## Version fixes
 
+- **YouTube v1.9**: ported NewPipe's stream-selection strategy into the WebView. YouTube's player is now intercepted and its `streamingData` filtered to **H.264 (`avc1`) video + MP4/Opus audio only**, dropping VP9/AV1 (which the WebView MSE/MediaCodec path often fails to decode, causing buffering, glitching and reloads). Resolution is capped at 1080p, mirroring NewPipe's default (which drops 1440p/2160p). Applied to both live `youtubei/v1/player` fetches and the inline `ytInitialPlayerResponse`. The 720p quality toggle still works on top.
 - **YouTube v1.8 / Instagram v1.3 / WhatsApp v1.7**: fixed Shorts escaping their container (fullscreen toggle no longer forces landscape orientation) and fixed normal videos not loading (video-stream host googlevideo.com was mistakenly blocked — removed). Ad blocking tightened to ad/tracking hosts only. Fullscreen toggle remains as a system-bar hider.
 - **YouTube v1.7 / Instagram v1.2 / WhatsApp v1.6**: added a Fullscreen toggle in the ⋮ menu (immersive mode), stronger ad blocking (more ad/tracking hosts), and fixed the YouTube playback glitch where repeated quality capping every 2.5 s caused Shorts/high-resolution videos to rebuffer and reload.
 - **YouTube v1.5**: dark theme no longer uses `FORCE_DARK_ON` (it double-inverted YouTube's own theme, hiding channel names and leaving bars white). Now applies YouTube's dark CSS custom properties. ⋮ button moved to bottom-right and made draggable so the top search icon works.

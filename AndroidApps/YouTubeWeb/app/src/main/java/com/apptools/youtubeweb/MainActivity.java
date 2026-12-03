@@ -131,15 +131,40 @@ public class MainActivity extends Activity {
           + "var n=e,p=e.parentElement;if(p&&p.children.length<=2&&((p.textContent||'').trim().length)<=140)n=p;"
           + "n.style.setProperty('display','none','important');}"
           + "};__ytHideApp();"
-            // 3. Strip ads out of YouTube's player-response JSON before the player reads it
-          + "(function(){try{var of=window.fetch;if(!of)return;window.fetch=function(){var a=arguments;"
+            // 3. Strip ads AND force NewPipe-style playback formats before the player reads them.
+            //    NewPipe only plays whitelisted MPEG-4/H.264 streams (itags 18/22/37, 133-137,
+            //    298/299) and drops 1440p/2160p by default (ListHelper.HIGH_RESOLUTION_LIST).
+            //    WebView's MSE/MediaCodec path frequently stalls or errors on YouTube's VP9/AV1
+            //    adaptive streams, which is what makes videos glitch or reload. Mirror NewPipe:
+            //    keep AVC1 (H.264) video plus all audio, drop VP9/AV1, cap video height at 1080.
+          + "(function(){"
+          + "var MAXH=1080;"
+          + "function hOf(f){var h=f.height||0;if(!h&&f.qualityLabel){"
+          + "var m=/(\\d+)p/.exec(f.qualityLabel);if(m)h=parseInt(m[1],10);}return h;}"
+          + "function keepFmt(f){var m=(f.mimeType||'').toLowerCase();"
+          + "if(m.indexOf('video')>=0){if(m.indexOf('avc1')<0)return false;"
+          + "if(hOf(f)>MAXH)return false;return true;}return true;}"
+          + "function clean(j){if(!j)return j;try{"
+          + "j.playerAds=[];j.adPlacements=[];if(j.adBreak)delete j.adBreak;"
+          + "var sd=j.streamingData;if(!sd)return j;"
+          + "if(sd.adaptiveFormats){var src=sd.adaptiveFormats,out=[],hadV=false,hasV=false,i;"
+          + "for(i=0;i<src.length;i++){if(((src[i].mimeType||'').indexOf('video')>=0))hadV=true;}"
+          + "for(i=0;i<src.length;i++){if(keepFmt(src[i])){out.push(src[i]);"
+          + "if(((src[i].mimeType||'').indexOf('video')>=0))hasV=true;}}"
+          + "if(out.length&&(!hadV||hasV))sd.adaptiveFormats=out;}"
+          + "if(sd.formats){var s2=sd.formats,o2=[],i2;"
+          + "for(i2=0;i2<s2.length;i2++){if(keepFmt(s2[i2]))o2.push(s2[i2]);}"
+          + "if(o2.length)sd.formats=o2;}"
+          + "}catch(e){}return j;}"
+          + "try{if(window.ytInitialPlayerResponse)window.ytInitialPlayerResponse=clean(window.ytInitialPlayerResponse);}catch(e){}"
+          + "try{var of=window.fetch;if(of){window.fetch=function(){var a=arguments;"
           + "return of.apply(this,a).then(function(r){"
           + "var u=(typeof a[0]==='string')?a[0]:(a[0]&&a[0].url)||'';"
           + "if(u.indexOf('youtubei/v1/player')<0)return r;"
           + "return r.clone().json().then(function(j){"
-          + "if(j){j.playerAds=[];j.adPlacements=[];if(j.adBreak)delete j.adBreak;}"
-          + "return new Response(JSON.stringify(j),{status:r.status,statusText:r.statusText,headers:r.headers});"
-          + "}).catch(function(){return r;});});};}catch(e){}})();"
+          + "return new Response(JSON.stringify(clean(j)),{status:r.status,statusText:r.statusText,headers:r.headers});"
+          + "}).catch(function(){return r;});});};}}catch(e){}"
+          + "})();"
             // 4. Cap playback quality (works for normal videos and Shorts)
           + "var __ytCapped=(typeof WeakMap!=='undefined')?new WeakMap():null;"
           + "window.__ytCap=function(){var q=__YT_QUALITY__;if(!q)return;"
@@ -632,7 +657,7 @@ public class MainActivity extends Activity {
                 CookieManager.getInstance().removeAllCookies(null);
                 web.reload();
             } else if (title.equals("About")) {
-                Toast.makeText(this, "YouTube Web wrapper 1.5\nFixed dark theme, ads blocked, quality capped",
+                Toast.makeText(this, "YouTube Web wrapper 1.9\nH.264/MP4 only (NewPipe-style), ads blocked, 1080p max",
                         Toast.LENGTH_LONG).show();
             }
             return true;
