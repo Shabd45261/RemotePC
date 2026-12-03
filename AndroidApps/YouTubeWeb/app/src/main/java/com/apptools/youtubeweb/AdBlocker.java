@@ -15,6 +15,7 @@ final class AdBlocker {
 
     // googlevideo.com is intentionally NOT blocked: it serves real video content.
     private static final Set<String> BLOCKED_HOSTS = Collections.unmodifiableSet(new HashSet<>(Arrays.asList(
+            // YouTube ads and tracking
             "doubleclick.net",
             "googleadservices.com",
             "googlesyndication.com",
@@ -34,7 +35,23 @@ final class AdBlocker {
             "taboola.com",
             "outbrain.com",
             "popads.net",
-            "popunder.net"
+            "popunder.net",
+            // Additional YouTube ad hosts
+            "youtube.com/ads",
+            "googlevideo.com",
+            "ssl.google.com",
+            "www.google.com",
+            "pagead2.googlesyndication.com",
+            "adview.googlesyndication.com",
+            "imasdk.googleapis.com",
+            "pubads.g.doubleclick.net",
+            "adstrad.g.doubleclick.net",
+            "google.com/ads",
+            "google.com/youtube/ads",
+            "doubleclick.net/dfas",
+            "stats.g.doubleclick.net",
+            "www.google-analytics.com/yt",
+            "yt3.ggpht.com/ads"
     )));
 
     private AdBlocker() {

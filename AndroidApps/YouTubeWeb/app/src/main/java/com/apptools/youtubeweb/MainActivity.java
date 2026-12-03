@@ -154,7 +154,7 @@ public class MainActivity extends Activity {
           + "if(__ytCapped)__ytCapped.set(el,stamp);"
           + "try{p.setPlaybackQualityRange(q,q);}catch(e){}"
           + "try{p.setPlaybackQuality(q);}catch(e){}}catch(e){}}};"
-          + "window.__ytCap();setInterval(window.__ytCap,2500);"
+          + "window.__ytCap();"
             // 5. In-feed ad removal as nodes appear
           + "var sel='ytd-ad-slot-renderer,ytd-in-feed-ad-layout-renderer,ytd-display-ad-renderer,"
           + "ytd-ad-slot-betting-renderer,ytd-inline-survey-renderer,ytd-promoted-sparkles-web-renderer,"
@@ -219,6 +219,7 @@ public class MainActivity extends Activity {
     private boolean aggressiveAds = true;
     private boolean qualityCap = true;
     private boolean darkMode = true;
+    private boolean immersiveMode = false;
 
     private final BroadcastReceiver controlReceiver = new BroadcastReceiver() {
         @Override
@@ -495,6 +496,20 @@ public class MainActivity extends Activity {
         }
     }
 
+    private void setImmersiveMode(boolean on) {
+        immersiveMode = on;
+        applyImmersiveMode(on);
+        if (on) {
+            setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE);
+        } else {
+            setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED);
+        }
+    }
+
+    private boolean isImmersiveMode() {
+        return immersiveMode;
+    }
+
     private String bootJs() {
         return BOOT_JS_TEMPLATE
                 .replace("__AGGRESSIVE__", aggressiveAds ? "true" : "false")
@@ -572,6 +587,7 @@ public class MainActivity extends Activity {
         pm.getMenu().add("Ad blocker: " + (adBlockEnabled ? "ON" : "OFF"));
         pm.getMenu().add("Aggressive ad skip: " + (aggressiveAds ? "ON" : "OFF"));
         pm.getMenu().add("Quality cap 720p: " + (qualityCap ? "ON" : "OFF"));
+        pm.getMenu().add("Fullscreen: " + (isImmersiveMode() ? "ON" : "OFF"));
         pm.getMenu().add("Dark mode: " + (darkMode ? "ON" : "OFF"));
         pm.getMenu().add("Reload");
         pm.getMenu().add("Clear cache & cookies");
@@ -599,6 +615,10 @@ public class MainActivity extends Activity {
                 Prefs.setQualityCap(this, qualityCap);
                 Toast.makeText(this, "Quality cap " + (qualityCap ? "on (720p)" : "off")
                         + " — reload to apply", Toast.LENGTH_SHORT).show();
+            } else if (title.startsWith("Fullscreen")) {
+                setImmersiveMode(!isImmersiveMode());
+                Toast.makeText(this, "Fullscreen " + (isImmersiveMode() ? "on" : "off"),
+                        Toast.LENGTH_SHORT).show();
             } else if (title.startsWith("Dark mode")) {
                 darkMode = !darkMode;
                 Prefs.setDark(this, darkMode);
