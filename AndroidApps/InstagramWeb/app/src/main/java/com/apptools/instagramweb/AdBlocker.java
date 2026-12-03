@@ -15,6 +15,7 @@ final class AdBlocker {
 
     // googlevideo.com is intentionally NOT blocked: it serves real video content.
     private static final Set<String> BLOCKED_HOSTS = Collections.unmodifiableSet(new HashSet<>(Arrays.asList(
+            // Instagram ads and tracking
             "doubleclick.net",
             "googleadservices.com",
             "googlesyndication.com",
@@ -34,7 +35,14 @@ final class AdBlocker {
             "taboola.com",
             "outbrain.com",
             "popads.net",
-            "popunder.net"
+            "popunder.net",
+            // Additional Instagram ad hosts
+            "www.instagram.com/ads",
+            "s3.amazomaws.com/igads",
+            "graph.facebook.com/ads",
+            "connect.facebook.net/ads",
+            "www.facebook.com/ads",
+            "www.facebook.com/tr"
     )));
 
     private AdBlocker() {

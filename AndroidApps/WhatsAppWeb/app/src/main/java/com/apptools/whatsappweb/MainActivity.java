@@ -84,6 +84,7 @@ public class MainActivity extends Activity {
     private boolean adBlockEnabled = true;
     private boolean desktopMode = true;
     private boolean darkMode = true;
+    private boolean immersiveMode = false;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -336,6 +337,28 @@ public class MainActivity extends Activity {
         });
     }
 
+    private void setImmersiveMode(boolean on) {
+        immersiveMode = on;
+        View decor = getWindow().getDecorView();
+        if (on) {
+            decor.setSystemUiVisibility(
+                    View.SYSTEM_UI_FLAG_LAYOUT_STABLE
+                  | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
+                  | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
+                  | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
+                  | View.SYSTEM_UI_FLAG_FULLSCREEN
+                  | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY);
+            setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE);
+        } else {
+            decor.setSystemUiVisibility(View.SYSTEM_UI_FLAG_VISIBLE);
+            setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED);
+        }
+    }
+
+    private boolean isImmersiveMode() {
+        return immersiveMode;
+    }
+
     private void showMenu(View anchor) {
         PopupMenu pm = new PopupMenu(this, anchor);
         pm.getMenu().add("Ad blocker: " + (adBlockEnabled ? "ON" : "OFF"));
@@ -356,6 +379,10 @@ public class MainActivity extends Activity {
                 Prefs.setDesktop(this, desktopMode);
                 web.getSettings().setUserAgentString(desktopMode ? DESKTOP_UA : MOBILE_UA);
                 web.reload();
+            } else if (title.startsWith("Fullscreen")) {
+                setImmersiveMode(!isImmersiveMode());
+                Toast.makeText(this, "Fullscreen " + (isImmersiveMode() ? "on" : "off"),
+                        Toast.LENGTH_SHORT).show();
             } else if (title.startsWith("Dark mode")) {
                 darkMode = !darkMode;
                 Prefs.setDark(this, darkMode);

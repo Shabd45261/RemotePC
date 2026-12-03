@@ -142,6 +142,7 @@ public class MainActivity extends Activity {
     private boolean darkMode = true;
     private boolean backgroundEnabled = true;
     private boolean desktopMode = true;
+    private boolean immersiveMode = false;
     private boolean receiverRegistered = false;
 
     private final BroadcastReceiver controlReceiver = new BroadcastReceiver() {
@@ -449,6 +450,20 @@ public class MainActivity extends Activity {
         }
     }
 
+    private void setImmersiveMode(boolean on) {
+        immersiveMode = on;
+        applyImmersiveMode(on);
+        if (on) {
+            setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE);
+        } else {
+            setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED);
+        }
+    }
+
+    private boolean isImmersiveMode() {
+        return immersiveMode;
+    }
+
     private void runJs(String script) {
         try { web.evaluateJavascript(script, null); } catch (Exception ignored) { }
     }
@@ -519,6 +534,10 @@ public class MainActivity extends Activity {
                 Prefs.setAdBlock(this, adBlockEnabled);
                 Toast.makeText(this, "Ad blocker " + (adBlockEnabled ? "on" : "off"), Toast.LENGTH_SHORT).show();
                 web.reload();
+            } else if (title.startsWith("Fullscreen")) {
+                setImmersiveMode(!isImmersiveMode());
+                Toast.makeText(this, "Fullscreen " + (isImmersiveMode() ? "on" : "off"),
+                        Toast.LENGTH_SHORT).show();
             } else if (title.startsWith("Dark mode")) {
                 darkMode = !darkMode;
                 Prefs.setDark(this, darkMode);

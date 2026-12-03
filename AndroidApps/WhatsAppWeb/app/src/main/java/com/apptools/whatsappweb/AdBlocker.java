@@ -14,6 +14,7 @@ import java.util.Set;
 final class AdBlocker {
 
     private static final Set<String> BLOCKED_HOSTS = Collections.unmodifiableSet(new HashSet<>(Arrays.asList(
+            // WhatsApp ads and tracking
             "doubleclick.net",
             "googleadservices.com",
             "googlesyndication.com",
@@ -34,7 +35,15 @@ final class AdBlocker {
             "outbrain.com",
             "popads.net",
             "popunder.net",
-            "bitcoinadvertising.com"
+            "bitcoinadvertising.com",
+            // Additional WhatsApp ad hosts
+            "www.whatsapp.com/ads",
+            "apiwhatsapp.com/ads",
+            "graph.facebook.com/ads",
+            "connect.facebook.net/ads",
+            "www.facebook.com/ads",
+            "www.facebook.com/tr",
+            "www.whatsapp.net/ads"
     )));
 
     private AdBlocker() {
